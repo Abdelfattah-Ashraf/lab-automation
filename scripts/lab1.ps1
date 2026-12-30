@@ -135,6 +135,19 @@ function Shoot-Vm([string]$vm, $pages) {
     Start-Sleep 2
     $opened = Open-SettingsDialog $vm
     if (-not $opened) { Write-Host "settings dialog did not open for $vm"; return }
+    # the console keeps its own selection, so make sure the dialog belongs to the requested machine
+    for ($try = 0; $try -lt 3; $try++) {
+        $t = ''
+        $w = Get-WindowByTitle 'Settings for'
+        if ($w) { $t = $w.Current.Name }
+        if ($t -like "*$vm*") { break }
+        Write-Host "dialog opened for '$t', switching to $vm"
+        Dismiss 'Settings for'
+        Start-Sleep 2
+        if ($try -eq 0) { [System.Windows.Forms.SendKeys]::SendWait('{UP}') } else { [System.Windows.Forms.SendKeys]::SendWait('{DOWN}') }
+        Start-Sleep 2
+        if (-not (Open-SettingsDialog $vm)) { Write-Host "could not reopen settings"; return }
+    }
     Start-Sleep 3
     $dlg = Get-WindowByTitle 'Settings for'
     foreach ($p in $pages) {
