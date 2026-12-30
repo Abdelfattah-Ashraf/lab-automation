@@ -1,0 +1,28 @@
+name: hostlab
+on:
+  workflow_dispatch:
+    inputs:
+      lab:
+        description: lab number (8 or 10)
+        required: true
+        default: '10'
+jobs:
+  hostlab:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: stage helper scripts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\lab | Out-Null
+          Copy-Item scripts\* C:\lab\ -Force
+      - name: lab on the host
+        shell: pwsh
+        run: ./scripts/hostlab.ps1 -Lab ${{ inputs.lab }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: host-${{ inputs.lab }}
+          path: C:\lab\shots\*
+          if-no-files-found: warn
