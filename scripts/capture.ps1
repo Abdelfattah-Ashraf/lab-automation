@@ -256,6 +256,23 @@ switch ($Scenario) {
         Save-Screen $Out
     }
 
+    'wbconsole' {
+        Start-Process 'C:\Windows\system32\wbadmin.msc' | Out-Null
+        $p = Wait-Window 'Windows Server Backup' 90
+        Focus-Window $p
+        Start-Sleep 6
+        Save-Screen $Out
+    }
+    'ps-command' {
+        Start-Process powershell -ArgumentList '-NoExit','-Command',$Arg1 | Out-Null
+        $p = Wait-Window 'Windows PowerShell' 60
+        Focus-Window $p
+        $wait = 8
+        if ($Arg2) { $wait = [int]$Arg2 }
+        Start-Sleep $wait
+        Save-Screen $Out
+    }
+
     # ---------------- AD object dialogs (UI Automation) ----------------
     'logon-hours' {
         $p = Open-Console 'dsa.msc' 'Active Directory Users and Computers' 90

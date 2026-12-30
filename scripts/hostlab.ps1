@@ -24,12 +24,30 @@ switch ($Lab) {
         Install-WindowsFeature -Name Windows-Server-Backup -IncludeManagementTools | Out-Null
         New-Item -ItemType Directory -Force -Path 'C:\Information_Systems_Department\Students','C:\Information_Systems_Department\Courses','C:\Information_Systems_Department\Reports' | Out-Null
         Set-Content 'C:\Information_Systems_Department\Reports\Monthly_Report.txt' 'Monthly report - lab test file.'
-        Shot 'feature-check'   'lab8_1'
-        Shot 'wb-backup-run'   'lab8_tmp'   '' 90
-        Shot 'wb-backup-finish' 'lab8_tmp2' '' 200
-        Shot 'explorer-path'   'lab8_5' 'C:\Information_Systems_Department\Reports'
-        Shot 'wb-recover-run'  'lab8_tmp3' '' 90
-        Shot 'notepad-report'  'lab8_7'
+        Set-Content 'C:\Information_Systems_Department\Students\students.txt' 'Student list - lab test file.'
+        # a dedicated backup volume, exactly as the lab asks for
+        $vhd = 'C:\lab\backupdisk.vhdx'
+        if (-not (Test-Path $vhd)) { New-VHD -Path $vhd -SizeBytes 40GB -Dynamic | Out-Null }
+        if (-not (Get-Volume -DriveLetter B -ErrorAction SilentlyContinue)) {
+            $d = Mount-VHD -Path $vhd -Passthru | Get-Disk
+            if ($d.PartitionStyle -eq 'RAW') {
+                Initialize-Disk -Number $d.Number -PartitionStyle GPT
+                $pt = New-Partition -DiskNumber $d.Number -UseMaximumSize -DriveLetter B
+                Format-Volume -Partition $pt -FileSystem NTFS -NewFileSystemLabel 'BackupDisk' -Confirm:$false | Out-Null
+            }
+        }
+        Shot 'feature-check' 'lab8_1'
+        Shot 'cmd-command' 'lab8_2' 'wbadmin start backup -backupTarget:B: -include:C:\Information_Systems_Department -allCritical -quiet' 150
+        Shot 'wbconsole' 'lab8_3' '' 60
+        Remove-Item 'C:\Information_Systems_Department\Reports\Monthly_Report.txt' -Force
+        Shot 'explorer-path' 'lab8_4' 'C:\Information_Systems_Department\Reports'
+        Shot 'cmd-command' 'lab8_5' 'wbadmin get versions -backupTarget:B:' 40
+        $rec = "$v = (wbadmin get versions -backupTarget:B: | Select-String 'Version identifier').ToString().Split(':')[1].Trim(); " +
+               "Write-Host ('Restoring version ' + $v); " +
+               "wbadmin start recovery -version:$v -itemType:File -items:'C:\Information_Systems_Department\Reports\Monthly_Report.txt' -recoveryTarget:'C:\Information_Systems_Department\Reports' -quiet; " +
+               "Get-ChildItem 'C:\Information_Systems_Department\Reports'"
+        Shot 'ps-command' 'lab8_6' $rec 60
+        Shot 'notepad-report' 'lab8_7'
     }
     default { throw "host lab $Lab is not defined" }
 }
