@@ -1,0 +1,23 @@
+name: qemudc
+on:
+  workflow_dispatch:
+jobs:
+  qemudc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: boot eval vhd, log in, provision the domain controller
+        run: bash scripts/qemu-dc.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qemudc-shots
+          path: /tmp/shots/*
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qemudc-log
+          path: /tmp/chntpw.log
+          if-no-files-found: warn
