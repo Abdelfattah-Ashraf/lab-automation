@@ -7,6 +7,12 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      - name: stage helper scripts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\lab | Out-Null
+          Copy-Item scripts\* C:\lab\ -Force
+          Get-ChildItem C:\lab | Select-Object Name
       - name: lab 1 - virtual environment
         shell: pwsh
         run: ./scripts/lab1.ps1
