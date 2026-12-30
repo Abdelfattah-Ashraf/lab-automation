@@ -77,7 +77,11 @@ $xml = @"
 </settings>
 </unattend>
 "@
-Set-Content -Path "$dl\autounattend.xml" -Value $xml -Encoding UTF8
+# Windows Setup only reads the answer file when it carries a UTF-8 BOM (or UTF-16);
+# Set-Content in PowerShell 7 writes UTF-8 without a BOM, so write the bytes explicitly.
+$utf8Bom = New-Object System.Text.UTF8Encoding($true)
+[System.IO.File]::WriteAllText("$dl\autounattend.xml", $xml, $utf8Bom)
+Log ("answer file bytes: " + (Get-Item "$dl\autounattend.xml").Length)
 Dismount-VHD -Path $ansVhd
 
 # ---------- 3. network + VM ----------
@@ -103,10 +107,11 @@ Log 'DC started, waiting for the guest to answer PowerShell Direct'
 # ---------- 4. wait for the guest ----------
 $cred = New-Object System.Management.Automation.PSCredential('Administrator', (ConvertTo-SecureString $adminPwd -AsPlainText -Force))
 $ok = $false
-$deadline = (Get-Date).AddMinutes(22)
+$deadline = (Get-Date).AddMinutes(45)
 while ((Get-Date) -lt $deadline) {
     try { $hb = (Get-VMIntegrationService -VMName DC -Name Heartbeat).PrimaryStatusDescription } catch { $hb = 'n/a' }
-    Write-Host "$((Get-Date).ToString('HH:mm:ss')) vm=$((Get-VM DC).State) heartbeat=$hb"
+    $cpu = try { [math]::Round((Get-VM DC).CPUUsage, 0) } catch { -1 }
+    Write-Host "$((Get-Date).ToString('HH:mm:ss')) vm=$((Get-VM DC).State) heartbeat=$hb cpu=${cpu}%"
     try {
         $sess = New-PSSession -VMName DC -Credential $cred -ErrorAction Stop
         $ok = $true
