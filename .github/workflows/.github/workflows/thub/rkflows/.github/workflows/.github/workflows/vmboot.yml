@@ -1,0 +1,30 @@
+name: vmboot
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  vmboot:
+    runs-on: windows-2022
+    steps:
+      - name: nested vm boot test
+        shell: pwsh
+        run: |
+          $o = @()
+          $o += "Host: " + (Get-CimInstance Win32_OperatingSystem).Caption
+          $o += "vmms: " + (Get-Service vmms).Status
+          try { $o += "VMHost: " + (Get-VMHost).Name } catch { $o += "Get-VMHost failed" }
+          $sw = Get-VMSwitch -Name LabNet -ErrorAction SilentlyContinue
+          if (-not $sw) { $sw = New-VMSwitch -Name LabNet -SwitchType Internal }
+          $o += "Switch: " + $sw.Name + " " + $sw.SwitchType
+          Get-VM -Name TestVM -ErrorAction SilentlyContinue | Stop-VM -TurnOff -Force -ErrorAction SilentlyContinue
+          Get-VM -Name TestVM -ErrorAction SilentlyContinue | Remove-VM -Force -ErrorAction SilentlyContinue
+          New-VM -Name TestVM -MemoryStartupBytes 2GB -SwitchName LabNet -Generation 2 | Out-Null
+          Set-VMProcessor -VMName TestVM -Count 2
+          Start-VM -Name TestVM
+          Start-Sleep 30
+          $vm = Get-VM -Name TestVM
+          $o += "State: " + $vm.State
+          $o += "Uptime: " + $vm.Uptime
+          $o += "CPU: " + (Get-VMProcessor -VMName TestVM).Count
+          Stop-VM -Name TestVM -TurnOff -Force
+          $o -join "`n" | Out-File -Encoding utf8 -Append $env:GITHUB_STEP_SUMMARY
