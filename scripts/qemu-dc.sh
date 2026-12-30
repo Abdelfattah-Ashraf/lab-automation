@@ -69,7 +69,11 @@ for i in $(seq 1 40); do
   if [ -n "$M" ] && [ "$(echo "$M > 0.15" | bc -l)" = "1" ]; then echo "OOBE visible"; break; fi
 done
 sleep 10
-shot "oobe_seen"
+shot "page_hi_there"
+click 900 669
+sleep 12
+shot "page_password"
+# password page: click each field, type, then Finish
 click 375 306
 type_str "$PW"
 sleep 1
@@ -78,18 +82,21 @@ type_str "$PW"
 sleep 1
 shot "pw_filled"
 click 900 669
-sleep 45
+sleep 50
 shot "pw_done"
-for i in $(seq 1 10); do
-  shot "oobe_$i"
+for i in $(seq 1 8); do
+  shot "after_$i"
   click 900 669
-  sleep 22
+  sleep 20
 done
 shot "desktop_check"
+click 512 400
+sleep 2
 key meta_l-r
-sleep 5
+sleep 6
 type_str 'powershell -ExecutionPolicy Bypass -File C:\guest-dc.ps1 -Stage 1'
 sleep 2
+shot "cmd_typed"
 key ret
 sleep 30
 shot "stage1_start"
