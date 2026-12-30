@@ -134,6 +134,21 @@ function Add-Counter($dlg, [string]$section, [string]$counter) {
     return $true
 }
 
+
+function Click-At([int]$x, [int]$y) {
+    $sig = @'
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint cButtons, int dwExtraInfo);
+'@
+    $m = Add-Type -MemberDefinition $sig -Name Mouse -Namespace Lab -PassThru
+    $m::SetCursorPos($x, $y) | Out-Null
+    Start-Sleep -Milliseconds 300
+    $m::mouse_event(0x0002, 0, 0, 0, 0)
+    Start-Sleep -Milliseconds 120
+    $m::mouse_event(0x0004, 0, 0, 0, 0)
+    Start-Sleep -Milliseconds 400
+}
+
 function Open-Console([string]$exe, [string]$titlePart, [int]$wait = 60) {
     Start-Process $exe | Out-Null
     $p = Wait-Window $titlePart $wait
@@ -367,6 +382,62 @@ switch ($Scenario) {
                 Start-Sleep 5
             }
         }
+        Save-Screen $Out
+    }
+
+    'taskmgr-perf2' {
+        Start-Process taskmgr.exe | Out-Null
+        $p = Wait-Window 'Task Manager' 60
+        Focus-Window $p
+        Start-Sleep 5
+        # compact view has no tabs: click "More details", then the Performance tab
+        Click-At 65 704
+        Start-Sleep 4
+        Click-At 170 321
+        Start-Sleep 8
+        Save-Screen $Out
+    }
+    'resmon-disk2' {
+        Start-Process 'C:\Windows\System32\resmon.exe' | Out-Null
+        $p = Wait-Window 'Resource Monitor' 60
+        Focus-Window $p
+        Start-Sleep 6
+        Click-At 254 57
+        Start-Sleep 8
+        Save-Screen $Out
+    }
+    'perfmon-counters2' {
+        Start-Process 'C:\Windows\System32\perfmon.exe' | Out-Null
+        $p = Wait-Window 'Performance Monitor' 90
+        Focus-Window $p
+        Start-Sleep 10
+        [System.Windows.Forms.SendKeys]::SendWait("^i")
+        Start-Sleep 6
+        $dlg = Get-Window 'Add Counters'
+        if ($dlg) {
+            foreach ($c in @('\Processor(_Total)\% Processor Time','\LogicalDisk(_Total)\% Disk Time','\PhysicalDisk(_Total)\Disk Bytes/sec')) {
+                $edit = $dlg.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+                    (New-Object System.Windows.Automation.PropertyCondition(
+                        [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                        [System.Windows.Automation.ControlType]::Edit)))
+                if ($edit) {
+                    try { $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($c) } catch {}
+                    Start-Sleep 1
+                }
+                $search = Find-Element $dlg 'Search' 'Button'
+                if ($search) { try { $search.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch {} }
+                Start-Sleep 3
+                Click-At 300 240
+                Start-Sleep 1
+                Click-At 458 559
+                Start-Sleep 2
+            }
+            $ok = Find-Element $dlg 'OK' 'Button'
+            if ($ok) { try { $ok.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch {} }
+            Start-Sleep 4
+            Focus-Window $p
+        }
+        Start-Sleep 25
         Save-Screen $Out
     }
     'explorer-path' {

@@ -22,9 +22,9 @@ switch ($Lab) {
         if (-not (Test-Path $f)) { $fs = [System.IO.File]::Create($f); $fs.SetLength(600MB); $fs.Close() }
         $job = Start-Job { while ($true) { Copy-Item 'C:\Lab10_Source\testdata.bin' 'C:\Lab10_Destination\copy.bin' -Force } }
         Start-Sleep 3
-        Shot 'taskmgr-perf'      'lab10_1'
-        Shot 'resmon-disk'       'lab10_2'
-        Shot 'perfmon-counters'  'lab10_3'
+        Shot 'taskmgr-perf2'     'lab10_1'
+        Shot 'resmon-disk2'      'lab10_2'
+        Shot 'perfmon-counters2' 'lab10_3'
         Shot 'eventvwr-system'   'lab10_4'
         Stop-Job $job -ErrorAction SilentlyContinue
         Remove-Job $job -Force -ErrorAction SilentlyContinue
