@@ -138,6 +138,41 @@ switch ($Lab) {
         Shot 'explorer-path' 'lab8_5' 'C:\Information_Systems_Department\Reports'
         Shot 'notepad-report' 'lab8_7'
     }
+
+    20 {
+        # cheapest possible test: does a Hyper-V guest on this runner actually execute a bootable ISO?
+        $iso = 'C:\lab\server2022.iso'
+        New-Item -ItemType Directory -Force -Path 'C:\lab' | Out-Null
+        if (-not (Test-Path $iso)) { curl.exe -sSL -o $iso 'https://go.microsoft.com/fwlink/?linkid=2195280' }
+        $isoLen = (Get-Item $iso).Length
+        Write-Host "iso bytes: $isoLen"
+        $vhd = 'C:\lab\boottest.vhdx'
+        if (Test-Path $vhd) { Remove-Item $vhd -Force }
+        New-VHD -Path $vhd -SizeBytes 60GB -Dynamic | Out-Null
+        $vmName = 'BootTest'
+        if (Get-VM -Name $vmName -ErrorAction SilentlyContinue) { Stop-VM $vmName -TurnOff -Force; Remove-VM $vmName -Force }
+        New-VM -Name $vmName -Generation 2 -MemoryStartupBytes 4GB -VHDPath $vhd -SwitchName (Get-VMSwitch | Select-Object -First 1).Name | Out-Null
+        Set-VMProcessor $vmName -Count 2
+        Add-VMDvdDrive $vmName -Path $iso
+        $dvd = Get-VMDvdDrive $vmName
+        Set-VMFirmware $vmName -EnableSecureBoot Off -FirstBootDevice $dvd
+        Start-VM $vmName
+        Write-Host "vm started at $(Get-Date -Format HH:mm:ss)"
+        for ($i = 1; $i -le 14; $i++) {
+            Start-Sleep 30
+            $v = Get-VM $vmName
+            $hb = ($v | Get-VMIntegrationService -Name 'Heartbeat').PrimaryStatusDescription
+            $cpu = [math]::Round((Get-Counter "\Hyper-V Hypervisor Virtual Processor(_Total)\% Guest Run Time" -ErrorAction SilentlyContinue).CounterSamples[0].CookedValue, 1)
+            $size = [math]::Round((Get-Item $vhd).Length / 1GB, 2)
+            Write-Host ("t+{0}min state={1} heartbeat={2} cpu={3}% vhdx={4}GB" -f ($i*0.5), $v.State, $hb, $cpu, $size)
+        }
+        $v = Get-VM $vmName
+        $hb = ($v | Get-VMIntegrationService -Name 'Heartbeat').PrimaryStatusDescription
+        $size = [math]::Round((Get-Item $vhd).Length / 1GB, 2)
+        if ($size -gt 2) { Write-Host "VERDICT: guest is installing (vhdx grew to $size GB)" }
+        elseif ($hb -ne 'OK') { Write-Host "VERDICT: guest never started executing (vhdx $size GB, heartbeat $hb)" }
+        else { Write-Host "VERDICT: heartbeat ok" }
+    }
     default { throw "host lab $Lab is not defined" }
 }
 Get-ChildItem C:\lab\shots | ForEach-Object { Write-Host "$($_.Name) $($_.Length)" }
