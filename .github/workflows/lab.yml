@@ -2,17 +2,28 @@ name: lab
 on:
   workflow_dispatch:
 jobs:
-  stage1:
+  build:
     runs-on: windows-2022
-    timeout-minutes: 300
+    timeout-minutes: 350
+    env:
+      LAB_DOMAIN: tahani445302729.test
+      LAB_NETBIOS: TAHANI445302729
     steps:
       - uses: actions/checkout@v4
-      - name: stage1 - install Windows Server 2022 guest
+      - name: stage1 - Windows Server 2022 guest (DC)
         shell: pwsh
         run: ./scripts/stage1.ps1
+      - name: stage2 - Windows 11 guest (PC1) + domain join
+        shell: pwsh
+        run: ./scripts/stage2-pc1.ps1
+      - name: labs - configure and capture screenshots
+        shell: pwsh
+        run: ./scripts/run-labs.ps1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stage1
-          path: guest-desktop.png
+          name: shots
+          path: |
+            C:\lab\shots\*.png
+            guest-desktop.png
           if-no-files-found: warn

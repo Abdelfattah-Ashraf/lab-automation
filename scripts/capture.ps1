@@ -1,0 +1,158 @@
+# capture.ps1 - runs INSIDE the guest, in the interactive session, and saves real screenshots.
+# Usage: powershell -ExecutionPolicy Bypass -File C:\lab\capture.ps1 -Scenario <name> -Out <png path>
+param(
+    [Parameter(Mandatory)] [string] $Scenario,
+    [Parameter(Mandatory)] [string] $Out,
+    [string] $Arg1 = '',
+    [string] $Arg2 = ''
+)
+
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+
+function Save-Screen([string]$path) {
+    $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($bounds.X, $bounds.Y, 0, 0, $bmp.Size)
+    New-Item -ItemType Directory -Force -Path (Split-Path $path) | Out-Null
+    $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose(); $bmp.Dispose()
+}
+
+function Wait-Window([string]$titlePart, [int]$timeoutSec = 60) {
+    $deadline = (Get-Date).AddSeconds($timeoutSec)
+    while ((Get-Date) -lt $deadline) {
+        $p = Get-Process | Where-Object { $_.MainWindowTitle -like "*$titlePart*" } | Select-Object -First 1
+        if ($p) { Start-Sleep 2; return $p }
+        Start-Sleep 1
+    }
+    return $null
+}
+
+function Focus-Window($proc) {
+    if (-not $proc) { return }
+    $sig = @'
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+'@
+    $t = Add-Type -MemberDefinition $sig -Name Win -Namespace Lab -PassThru
+    $t::ShowWindow($proc.MainWindowHandle, 3) | Out-Null   # maximize
+    $t::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+    Start-Sleep 2
+}
+
+function Find-Element($root, [string]$name, [string]$type) {
+    $cond = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::NameProperty, $name)),
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::$type)))
+    return $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+}
+
+function Expand-Node($window, [string]$name) {
+    $el = Find-Element $window $name 'TreeItem'
+    if ($el) {
+        $pattern = $el.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+        try { $pattern.Expand() } catch { }
+        Start-Sleep 1
+        try { $el.SetFocus() } catch { }
+        Start-Sleep 1
+        return $true
+    }
+    return $false
+}
+
+function Open-Console([string]$exe, [string]$titlePart, [int]$wait = 60) {
+    Start-Process $exe | Out-Null
+    $p = Wait-Window $titlePart $wait
+    Focus-Window $p
+    return $p
+}
+
+switch ($Scenario) {
+
+    # ---------------- Lab 2 / 3 / 4 / 5 / 6: AD consoles on the DC ----------------
+    'servermanager' {
+        Start-Process 'C:\Windows\system32\ServerManager.exe' | Out-Null
+        $p = Wait-Window 'Server Manager' 90
+        Focus-Window $p
+        Start-Sleep 8
+        Save-Screen $Out
+    }
+    'aduc-ou' {
+        $p = Open-Console 'dsa.msc' 'Active Directory Users and Computers' 90
+        Expand-Node ([System.Windows.Automation.AutomationElement]::RootElement) $Arg1 | Out-Null
+        Start-Sleep 2
+        Save-Screen $Out
+    }
+    'aduc-computers' {
+        $p = Open-Console 'dsa.msc' 'Active Directory Users and Computers' 90
+        Expand-Node ([System.Windows.Automation.AutomationElement]::RootElement) $Arg1 | Out-Null
+        Expand-Node ([System.Windows.Automation.AutomationElement]::RootElement) 'Computers' | Out-Null
+        Start-Sleep 2
+        Save-Screen $Out
+    }
+    'gpmc' {
+        $p = Open-Console 'gpmc.msc' 'Group Policy Management' 120
+        Expand-Node ([System.Windows.Automation.AutomationElement]::RootElement) $Arg1 | Out-Null
+        Expand-Node ([System.Windows.Automation.AutomationElement]::RootElement) $Arg2 | Out-Null
+        Start-Sleep 3
+        Save-Screen $Out
+    }
+    'share-advanced' {
+        Start-Process explorer.exe "C:\" | Out-Null
+        Start-Sleep 5
+        Save-Screen $Out
+    }
+    'dhcp' {
+        $p = Open-Console 'dhcpmgmt.msc' 'DHCP' 120
+        Expand-Node ([System.Windows.Automation.AutomationElement]::RootElement) $Arg1 | Out-Null
+        Start-Sleep 2
+        Save-Screen $Out
+    }
+    'wbadmin' {
+        Start-Process 'C:\Windows\system32\wbadmin.msc' | Out-Null
+        $p = Wait-Window 'Windows Server Backup' 120
+        Focus-Window $p
+        Start-Sleep 5
+        Save-Screen $Out
+    }
+    'taskmgr' {
+        Start-Process taskmgr.exe | Out-Null
+        $p = Wait-Window 'Task Manager' 60
+        Focus-Window $p
+        Start-Sleep 5
+        Save-Screen $Out
+    }
+    'perfmon' {
+        Start-Process perfmon.exe | Out-Null
+        $p = Wait-Window 'Performance Monitor' 90
+        Focus-Window $p
+        Start-Sleep 8
+        Save-Screen $Out
+    }
+    'eventvwr' {
+        Start-Process eventvwr.exe | Out-Null
+        $p = Wait-Window 'Event Viewer' 90
+        Focus-Window $p
+        Start-Sleep 8
+        Save-Screen $Out
+    }
+    'explorer-path' {
+        Start-Process explorer.exe $Arg1 | Out-Null
+        Start-Sleep 6
+        Save-Screen $Out
+    }
+    'cmd-command' {
+        # opens an elevated command prompt and runs the given command, then screenshots it
+        Start-Process cmd.exe -ArgumentList "/k $Arg1" | Out-Null
+        $p = Wait-Window 'Command Prompt' 60
+        Focus-Window $p
+        Start-Sleep 6
+        Save-Screen $Out
+    }
+    default { throw "unknown scenario $Scenario" }
+}

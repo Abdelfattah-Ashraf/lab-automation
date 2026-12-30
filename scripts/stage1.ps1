@@ -90,7 +90,9 @@ New-Item -ItemType Directory -Force -Path $vmDir | Out-Null
 New-VM -Name DC -Generation 2 -MemoryStartupBytes 4GB -SwitchName LabNet -Path $vms -NewVHDPath (Join-Path $vmDir 'DC.vhdx') -NewVHDSizeBytes 60GB | Out-Null
 Set-VMProcessor -VMName DC -Count 2
 Set-VMMemory -VMName DC -DynamicMemoryEnabled $false
-Add-VMDvdDrive -VMName DC -Path $srvIso
+New-VHD -Path (Join-Path $vmDir 'data.vhdx') -SizeBytes 40GB -Dynamic | Out-Null
+          Add-VMHardDiskDrive -VMName DC -Path (Join-Path $vmDir 'data.vhdx')
+          Add-VMDvdDrive -VMName DC -Path $srvIso
 Add-VMHardDiskDrive -VMName DC -Path $ansVhd
 $dvd = Get-VMDvdDrive -VMName DC
 Set-VMFirmware -VMName DC -FirstBootDevice $dvd
@@ -111,7 +113,17 @@ for ($i = 0; $i -lt 90; $i++) {
     } catch { }
 }
 if (-not $ok) { throw 'guest never became reachable' }
-$info = Invoke-Command -Session $sess -ScriptBlock {
+Invoke-Command -Session $sess -ScriptBlock {
+              $d = Get-Disk | Where-Object { $_.PartitionStyle -eq 'RAW' } | Select-Object -First 1
+              if ($d) {
+                  Initialize-Disk -Number $d.Number -PartitionStyle GPT
+                  $pt = New-Partition -DiskNumber $d.Number -UseMaximumSize -AssignDriveLetter
+                  Format-Volume -Partition $pt -FileSystem NTFS -NewFileSystemLabel 'BackupDisk' -Confirm:$false | Out-Null
+                  Set-Partition -DriveLetter $pt.DriveLetter -NewDriveLetter E
+              }
+              'volumes: ' + ((Get-Volume | ForEach-Object { "$($_.DriveLetter):$($_.FileSystemLabel)" }) -join ',')
+          }
+          $info = Invoke-Command -Session $sess -ScriptBlock {
     [pscustomobject]@{
         Name = $env:COMPUTERNAME
         OS   = (Get-CimInstance Win32_OperatingSystem).Caption
