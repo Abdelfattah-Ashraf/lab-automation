@@ -232,9 +232,9 @@ switch ($Lab) {
         Shot 'wbconsole2' 'lab8_3'
         Remove-Item 'C:\Information_Systems_Department\Reports\Monthly_Report.txt' -Force
         Shot 'explorer-crop' 'lab8_5' 'C:\Information_Systems_Department\Reports'
-        $rec = "$v = ((wbadmin get versions -backupTarget:B: | Select-String 'Version identifier') -replace '.*Version identifier:\s*','').Trim(); " +
-               "Write-Host ('Recovering version ' + $v); " +
-               "wbadmin start recovery -version:$v -itemType:File -items:'C:\Information_Systems_Department\Reports\Monthly_Report.txt' -recoveryTarget:'C:\Information_Systems_Department\Reports' -quiet; " +
+        $rec = "`$v = ((wbadmin get versions -backupTarget:B: | Select-String 'Version identifier') -replace '.*Version identifier:\s*','').Trim(); " +
+               "Write-Host ('Recovering version ' + `$v); " +
+               "wbadmin start recovery -version:`$v -itemType:File -items:'C:\Information_Systems_Department\Reports\Monthly_Report.txt' -recoveryTarget:'C:\Information_Systems_Department\Reports' -quiet; " +
                "Get-ChildItem 'C:\Information_Systems_Department\Reports' | Format-Table Name,Length"
         Shot 'ps-crop' 'lab8_6' $rec '50'
         Shot 'notepad-crop' 'lab8_7'
