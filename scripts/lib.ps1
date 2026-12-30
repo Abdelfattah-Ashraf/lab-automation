@@ -182,3 +182,19 @@ function Set-ClientAutoLogon {
     Start-Sleep 150
     Write-Host "client auto-logon switched to $Netbios\$User"
 }
+
+function Find-Element($root, [string]$name, [string]$type) {
+    $cond = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::NameProperty, $name)),
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::$type)))
+    return $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+}
+
+function Invoke-Button($el) {
+    if (-not $el) { return }
+    try { $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    catch { try { $el.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') } catch {} }
+}
