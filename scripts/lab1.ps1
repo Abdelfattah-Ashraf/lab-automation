@@ -71,27 +71,66 @@ Start-Sleep 5
 Click-Named -Name $env:COMPUTERNAME -Type 'TreeItem' -Wait 4 | Out-Null
 Save-WindowShotTitle -TitleLike 'Hyper-V Manager' -Path 'C:\lab\shots\lab1_1.png'
 
+function Select-VmRow([string]$vm) {
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    foreach ($t in 'ListItem','DataItem','DataGrid','List') {
+        $cond = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::$t)
+        $els = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+        foreach ($e in $els) {
+            if ($e.Current.Name -eq $vm) { try { $e.SetFocus(); Start-Sleep 1; return $true } catch { } }
+        }
+    }
+    # fall back to keyboard selection inside the virtual machines pane
+    foreach ($t in 'DataGrid','List') {
+        $cond = New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::$t)
+        $grid = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+        if ($grid) {
+            try { $grid.SetFocus(); Start-Sleep 1 } catch { }
+            [System.Windows.Forms.SendKeys]::SendWait('{DOWN}')
+            Start-Sleep 2
+            return $true
+        }
+    }
+    return $false
+}
+
+function Open-SettingsDialog([string]$vm) {
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    $null = Select-VmRow $vm
+    Start-Sleep 2
+    # the Action menu of the console carries Settings... for the selected virtual machine
+    foreach ($m in 'Action','Action(A)') {
+        $mi = Find-Element $root $m 'MenuItem'
+        if ($mi) { try { $mi.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { try { $mi.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') } catch {} }; Start-Sleep 2; break }
+    }
+    foreach ($n in 'Settings...','Settings') {
+        if (Click-Named -Name $n -Type 'MenuItem' -Wait 4) { break }
+    }
+    if (Get-WindowByTitle 'Settings for') { return $true }
+    [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+    Start-Sleep 1
+    foreach ($n in 'Settings...','Settings') {
+        if (Click-Named -Name $n -Type 'Button' -Wait 3) { break }
+        if (Click-Named -Name $n -Type 'Hyperlink' -Wait 3) { break }
+    }
+    if (Get-WindowByTitle 'Settings for') { return $true }
+    [System.Windows.Forms.SendKeys]::SendWait('+{F10}')
+    Start-Sleep 3
+    foreach ($n in 'Settings...','Settings') {
+        if (Click-Named -Name $n -Type 'MenuItem' -Wait 3) { break }
+    }
+    Start-Sleep 4
+    return [bool](Get-WindowByTitle 'Settings for')
+}
+
 function Shoot-Vm([string]$vm, [string[]]$pages) {
     Click-Named -Name $vm -Type 'ListItem' -Wait 3 | Out-Null
-    $opened = $false
-    foreach ($pair in @(@('Settings...','Button'), @('Settings','Button'), @('Settings...','Hyperlink'), @('Settings','Hyperlink'), @('Settings...','MenuItem'), @('Settings','MenuItem'))) {
-        if (Click-Named -Name $pair[0] -Type $pair[1] -Wait 4) {
-            if (Get-WindowByTitle "Settings for") { $opened = $true; break }
-        }
-    }
-    if (-not $opened) {
-        $root = [System.Windows.Automation.AutomationElement]::RootElement
-        $vmEl = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
-            (New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $vm)))
-        if ($vmEl) { try { $vmEl.SetFocus() } catch {}; Start-Sleep 1 }
-        [System.Windows.Forms.SendKeys]::SendWait('+{F10}')
-        Start-Sleep 3
-        foreach ($n in 'Settings...','Settings') {
-            if (Click-Named -Name $n -Type 'MenuItem' -Wait 4) { break }
-        }
-        Start-Sleep 5
-    }
-    if (-not (Get-WindowByTitle 'Settings for')) { throw "settings dialog did not open for $vm" }
+    $opened = Open-SettingsDialog $vm
+    if (-not $opened) { Write-Host "settings dialog did not open for $vm"; return }
     Start-Sleep 3
     foreach ($p in $pages) {
         Click-Named -Name $p.Key -Type 'TreeItem' -Wait 3 | Out-Null
