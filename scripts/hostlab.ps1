@@ -7,7 +7,8 @@ New-Item -ItemType Directory -Force -Path 'C:\lab\shots' | Out-Null
 function Shot([string]$scenario, [string]$name, [string]$a1 = '', [int]$wait = 40) {
     $al = @('-ExecutionPolicy','Bypass','-File','C:\lab\capture.ps1','-Scenario',$scenario,'-Out',"C:\lab\shots\$name.png")
     if ($a1) { $al += @('-Arg1', $a1) }
-    Start-Process powershell -ArgumentList $al -Wait -WindowStyle Hidden | Out-Null
+    $p = Start-Process powershell -ArgumentList $al -PassThru -WindowStyle Hidden
+    if (-not $p.WaitForExit(180000)) { Write-Host "shot $name timed out"; try { $p.Kill() } catch {} }
     if (Test-Path "C:\lab\shots\$name.png") { Write-Host "shot $name $((Get-Item "C:\lab\shots\$name.png").Length)" }
     else { Write-Host "shot $name MISSING" }
 }
