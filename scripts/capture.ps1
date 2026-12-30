@@ -147,6 +147,10 @@ function Send-Object-Properties {
     Start-Sleep 4
 }
 
+function Hide-Others {
+    try { (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2 } catch { }
+}
+Hide-Others
 if ($Marker) { Open-Marker }
 
 switch ($Scenario) {
@@ -246,7 +250,9 @@ switch ($Scenario) {
         Start-Process cmd.exe -ArgumentList "/k $Arg1" | Out-Null
         $p = Wait-Window 'Command Prompt' 60
         Focus-Window $p
-        Start-Sleep 6
+        $wait = 6
+        if ($Arg2) { $wait = [int]$Arg2 }
+        Start-Sleep $wait
         Save-Screen $Out
     }
 
