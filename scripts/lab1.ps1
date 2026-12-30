@@ -127,7 +127,7 @@ function Open-SettingsDialog([string]$vm) {
     return [bool](Get-WindowByTitle 'Settings for')
 }
 
-function Shoot-Vm([string]$vm, [string[]]$pages) {
+function Shoot-Vm([string]$vm, $pages) {
     Click-Named -Name $vm -Type 'ListItem' -Wait 3 | Out-Null
     $opened = Open-SettingsDialog $vm
     if (-not $opened) { Write-Host "settings dialog did not open for $vm"; return }
