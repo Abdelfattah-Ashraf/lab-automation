@@ -1,0 +1,58 @@
+param([string]$Stage = '1')
+$ErrorActionPreference = 'Continue'
+$pw = 'P@ssw0rd2026!'
+function Log($m) { Add-Content -Path 'C:\guest-dc.log' -Value ((Get-Date -Format 'HH:mm:ss') + ' ' + $m) }
+Log "stage $Stage start"
+
+if ($Stage -eq '1') {
+    # auto logon so the guest comes back after the promotion reboot
+    $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+    Set-ItemProperty $k -Name AutoAdminLogon -Value '1'
+    Set-ItemProperty $k -Name DefaultUserName -Value 'Administrator'
+    Set-ItemProperty $k -Name DefaultPassword -Value $pw
+    Set-ItemProperty $k -Name DefaultDomainName -Value $env:COMPUTERNAME
+    Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce' -Name labstage2 -Value ('powershell -ExecutionPolicy Bypass -File D:\guest-dc.ps1 -Stage 2')
+    try { Rename-Computer -NewName 'DC' -Force -ErrorAction Stop; Log 'renamed to DC' } catch { Log ("rename: " + $_.Exception.Message) }
+    Install-WindowsFeature -Name AD-Domain-Services,DNS,GPMC,RSAT-ADDS,RSAT-DHCP,DHCP -IncludeManagementTools | Out-Null
+    Log 'features installed'
+    Import-Module ADDSDeployment
+    $dsrm = ConvertTo-SecureString $pw -AsPlainText -Force
+    try {
+        Install-ADDSForest -DomainName 'Tahani445307276.test' -DomainNetbiosName 'TAHANI445307276' -InstallDns -NoRebootOnCompletion -Force -SafeModeAdministratorPassword $dsrm | Out-Null
+        Log 'forest install returned'
+    } catch { Log ("forest: " + $_.Exception.Message) }
+    Start-Sleep 5
+    Restart-Computer -Force
+    return
+}
+
+if ($Stage -eq '2') {
+    Start-Sleep 60
+    $dn = 'DC=Tahani445307276,DC=test'
+    $dsrm = ConvertTo-SecureString $pw -AsPlainText -Force
+    for ($i = 0; $i -lt 20; $i++) {
+        try { Get-ADDomain -ErrorAction Stop | Out-Null; Log 'AD reachable'; break } catch { Log 'waiting for AD'; Start-Sleep 30 }
+    }
+    try {
+        New-ADOrganizationalUnit -Name 'Tahani_445307276_OU' -Path $dn -ProtectedFromAccidentalDeletion $false -ErrorAction Stop
+        foreach ($u in @('Arwa','Mustafa','Omar','Sara_445307276','Reem_445307276','Huda_445307276')) {
+            New-ADUser -Name $u -SamAccountName $u -Path "OU=Tahani_445307276_OU,$dn" -AccountPassword $dsrm -Enabled $true
+        }
+        New-ADGroup -Name 'Siham' -SamAccountName 'Siham' -GroupScope Global -GroupCategory Security -Path "OU=Tahani_445307276_OU,$dn"
+        Add-ADGroupMember -Identity 'Siham' -Members 'Mustafa','Omar'
+        Log 'AD objects created'
+    } catch { Log ("AD objects: " + $_.Exception.Message) }
+    try {
+        New-GPO -Name 'Tahani445307276_GPO' -ErrorAction Stop | Out-Null
+        New-GPLink -Name 'Tahani445307276_GPO' -Target "OU=Tahani_445307276_OU,$dn" | Out-Null
+        Log 'GPO created and linked'
+    } catch { Log ("GPO: " + $_.Exception.Message) }
+    try {
+        Add-DhcpServerv4Scope -Name 'Tahani445307276_Scope' -StartRange 10.0.0.100 -EndRange 10.0.0.200 -SubnetMask 255.255.255.0 -State Active -ErrorAction Stop
+        Add-DhcpServerInDC -DnsName 'DC.Tahani445307276.test' -IPAddress 10.0.0.1
+        Set-Service DHCPServer -StartupType Automatic; Start-Service DHCPServer
+        Log 'DHCP scope created'
+    } catch { Log ("DHCP: " + $_.Exception.Message) }
+    Start-Process 'C:\Windows\System32\dsa.msc'
+    Log 'stage 2 done'
+}
