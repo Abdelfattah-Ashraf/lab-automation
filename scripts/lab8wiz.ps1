@@ -118,16 +118,21 @@ L '--- select Local Backup node ---'
 $node = Find-Contains 'Local Backup'
 L ("local backup element: " + [bool]$node)
 if ($node) { $null = ClickEl $node; Start-Sleep 4 } else {
-    foreach ($yy in 88,94,100,106,112,118) { [M]::Click(($r[0]+70), ($r[1]+$yy)); Start-Sleep 2; if (Find-Contains 'Backup Once') { break } }
+    foreach ($yy in 88,94,100,106,112,118) { [M]::Click(($r[0]+70), ($r[1]+$yy)); Start-Sleep 2 }
 }
+L 'waiting for the snap-in to read backup data'
+Start-Sleep 25
 Shot 'w01_localbackup' 'Windows Server Backup'
-$bo = Find-Contains 'Backup Once'
-L ("backup once element: " + [bool]$bo + " type=" + $(if ($bo) { $bo.Current.ControlType.ProgrammaticName } else { '' }))
-if (-not $bo) {
-    foreach ($yy in 88,94,100,106,112,118) { [M]::Click(($r[0]+70), ($r[1]+$yy)); Start-Sleep 2; $bo = Find-Contains 'Backup Once'; if ($bo) { break } }
-    L ("backup once element after retry: " + [bool]$bo)
+Titles
+$x = $r[2] - 90
+$found = -1
+foreach ($dy in 160,136,184,208,232,112,256) {
+    [M]::Click($x, ($r[1] + $dy)); Start-Sleep 6
+    if (HasW 'Backup Once') { $found = $dy; break }
+    if (HasW 'Backup Schedule') { L "hit schedule wizard, closing"; Press '{ESC}' 3 }
+    Shot ("m_$dy") 'Windows Server Backup'
 }
-if ($bo) { $null = ClickEl $bo; Start-Sleep 8 }
+L ("backup once row dy=$found")
 Titles
 Shot 'w02_wizardopen' 'Backup Once'
 Titles
@@ -170,10 +175,19 @@ if (HasW 'Backup Once') {
 }
 L '--- recovery wizard ---'
 $null = Front 'Windows Server Backup'
-Start-Sleep 4
-$rc = Find-Contains 'Recover'
-L ("recover element: " + [bool]$rc + " type=" + $(if ($rc) { $rc.Current.ControlType.ProgrammaticName } else { '' }))
-if ($rc) { $null = ClickEl $rc; Start-Sleep 8 }
+Start-Sleep 2
+$node = Find-Contains 'Local Backup'
+if ($node) { $null = ClickEl $node; Start-Sleep 6 }
+Start-Sleep 8
+$rf = -1
+$x = $r[2] - 90
+foreach ($dy in 184,208,160,232,256,136) {
+    [M]::Click($x, ($r[1] + $dy)); Start-Sleep 6
+    if (HasW 'Recovery') { $rf = $dy; break }
+    if (HasW 'Backup Once' -or (HasW 'Backup Schedule')) { Press '{ESC}' 3 }
+    Shot ("rm_$dy") 'Windows Server Backup'
+}
+L ("recover row dy=$rf")
 Titles
 Shot 'w18_rpage1' 'Recovery Wizard'
 if (HasW 'Recovery') {
