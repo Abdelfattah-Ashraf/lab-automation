@@ -135,8 +135,8 @@ switch ($Lab) {
         }
         & powershell -ExecutionPolicy Bypass -File C:\lab\lab8gui.ps1
         Remove-Item 'C:\Information_Systems_Department\Reports\Monthly_Report.txt' -Force
-        Shot 'explorer-path' 'lab8_5' 'C:\Information_Systems_Department\Reports'
-        Shot 'notepad-report' 'lab8_7'
+        Shot 'explorer-path2' 'lab8_5' 'C:\Information_Systems_Department\Reports'
+        Shot 'notepad-report2' 'lab8_7'
     }
 
     20 {

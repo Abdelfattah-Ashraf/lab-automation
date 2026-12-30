@@ -80,10 +80,13 @@ if (-not $con) { Log 'console did not open'; exit 1 }
 Log 'console open'
 
 # frame 2: Select Items for Backup
-$once = Find-El $con 'Backup Once...' 'Button'
-if (-not $once) { $once = Find-El $con 'Backup Once' 'Button' }
-Click-El $once | Out-Null
-Start-Sleep 6
+# the Actions pane is not exposed to UI Automation: drive it from the keyboard
+[W8]::SetForegroundWindow($con.Current.NativeWindowHandle) | Out-Null
+Start-Sleep 2
+[System.Windows.Forms.SendKeys]::SendWait("%a")
+Start-Sleep 2
+[System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+Start-Sleep 8
 $wiz = Top-Win 'Backup Once'
 if (-not $wiz) { Log 'wizard did not open'; exit 1 }
 Click-El (Find-El $wiz 'Next >' 'Button') | Out-Null

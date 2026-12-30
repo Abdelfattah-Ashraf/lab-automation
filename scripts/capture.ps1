@@ -618,6 +618,28 @@ switch ($Scenario) {
         Start-Sleep 25
         Save-Screen $Out
     }
+
+    'wbconsole2' {
+        Start-Process 'C:\Windows\system32\wbadmin.msc' | Out-Null
+        $p = Wait-Window 'Windows Server Backup' 120
+        Focus-Window $p
+        Start-Sleep 8
+        Save-Window $Out 'Windows Server Backup'
+    }
+    'explorer-path2' {
+        Start-Process explorer.exe $Arg1 | Out-Null
+        Start-Sleep 8
+        $p = Get-Process | Where-Object { $_.MainWindowTitle -like "*$Arg1*" } | Select-Object -First 1
+        if ($p) { Focus-Window $p; Start-Sleep 2 }
+        Save-Window $Out 'Information_Systems_Department'
+    }
+    'notepad-report2' {
+        Start-Process notepad.exe 'C:\Information_Systems_Department\Reports\Monthly_Report.txt' | Out-Null
+        $p = Wait-Window 'Monthly_Report' 60
+        Focus-Window $p
+        Start-Sleep 5
+        Save-Window $Out 'Monthly_Report'
+    }
     'explorer-path' {
         Start-Process explorer.exe $Arg1 | Out-Null
         Start-Sleep 6
