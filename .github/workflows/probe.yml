@@ -40,55 +40,55 @@ jobs:
 
           $adminPwd = 'P@ssw0rd2026!'
           $xml = @"
-<?xml version="1.0" encoding="utf-8"?>
-<unattend xmlns="urn:schemas-microsoft-com:unattend">
-  <settings pass="windowsPE">
-    <component name="Microsoft-Windows-International-Core-WinPE" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
-      <SetupUILanguage><UILanguage>en-US</UILanguage></SetupUILanguage>
-      <InputLocale>en-US</InputLocale><SystemLocale>en-US</SystemLocale><UILanguage>en-US</UILanguage><UserLocale>en-US</UserLocale>
-    </component>
-    <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
-      <DiskConfiguration>
-        <Disk wcm:action="add">
+          <?xml version="1.0" encoding="utf-8"?>
+          <unattend xmlns="urn:schemas-microsoft-com:unattend">
+          <settings pass="windowsPE">
+          <component name="Microsoft-Windows-International-Core-WinPE" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
+          <SetupUILanguage><UILanguage>en-US</UILanguage></SetupUILanguage>
+          <InputLocale>en-US</InputLocale><SystemLocale>en-US</SystemLocale><UILanguage>en-US</UILanguage><UserLocale>en-US</UserLocale>
+          </component>
+          <component name="Microsoft-Windows-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
+          <DiskConfiguration>
+          <Disk wcm:action="add">
           <DiskID>0</DiskID><WillWipeDisk>true</WillWipeDisk>
           <CreatePartitions>
-            <CreatePartition wcm:action="add"><Order>1</Order><Type>EFI</Type><Size>300</Size></CreatePartition>
-            <CreatePartition wcm:action="add"><Order>2</Order><Type>MSR</Type><Size>16</Size></CreatePartition>
-            <CreatePartition wcm:action="add"><Order>3</Order><Type>Primary</Type><Extend>true</Extend></CreatePartition>
+          <CreatePartition wcm:action="add"><Order>1</Order><Type>EFI</Type><Size>300</Size></CreatePartition>
+          <CreatePartition wcm:action="add"><Order>2</Order><Type>MSR</Type><Size>16</Size></CreatePartition>
+          <CreatePartition wcm:action="add"><Order>3</Order><Type>Primary</Type><Extend>true</Extend></CreatePartition>
           </CreatePartitions>
           <ModifyPartitions>
-            <ModifyPartition wcm:action="add"><Order>1</Order><PartitionID>1</PartitionID><Format>FAT32</Format><Label>System</Label></ModifyPartition>
-            <ModifyPartition wcm:action="add"><Order>2</Order><PartitionID>2</PartitionID></ModifyPartition>
-            <ModifyPartition wcm:action="add"><Order>3</Order><PartitionID>3</PartitionID><Format>NTFS</Format><Label>Windows</Label><Letter>C</Letter></ModifyPartition>
+          <ModifyPartition wcm:action="add"><Order>1</Order><PartitionID>1</PartitionID><Format>FAT32</Format><Label>System</Label></ModifyPartition>
+          <ModifyPartition wcm:action="add"><Order>2</Order><PartitionID>2</PartitionID></ModifyPartition>
+          <ModifyPartition wcm:action="add"><Order>3</Order><PartitionID>3</PartitionID><Format>NTFS</Format><Label>Windows</Label><Letter>C</Letter></ModifyPartition>
           </ModifyPartitions>
-        </Disk>
-      </DiskConfiguration>
-      <ImageInstall><OSImage>
-        <InstallFrom><MetaData wcm:action="add"><Key>/IMAGE/INDEX</Key><Value>2</Value></MetaData></InstallFrom>
-        <InstallTo><DiskID>0</DiskID><PartitionID>3</PartitionID></InstallTo>
-      </OSImage></ImageInstall>
-      <UserData><AcceptEula>true</AcceptEula><FullName>Lab</FullName><Organization>Lab</Organization></UserData>
-    </component>
-  </settings>
-  <settings pass="specialize">
-    <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
-      <ComputerName>DC</ComputerName>
-      <TimeZone>Arab Standard Time</TimeZone>
-    </component>
-  </settings>
-  <settings pass="oobeSystem">
-    <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
-      <OOBE><HideEULAPage>true</HideEULAPage><SkipMachineOOBE>true</SkipMachineOOBE><SkipUserOOBE>true</SkipUserOOBE><HideLocalAccountScreen>true</HideLocalAccountScreen><HideOEMRegistrationScreen>true</HideOEMRegistrationScreen><HideOnlineAccountScreens>true</HideOnlineAccountScreens><HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE><ProtectYourPC>3</ProtectYourPC></OOBE>
-      <UserAccounts><AdministratorPassword><Value>$adminPwd</Value><PlainText>true</PlainText></AdministratorPassword></UserAccounts>
-      <AutoLogon><Password><Value>$adminPwd</Value><PlainText>true</PlainText></Password><Enabled>true</Enabled><LogonCount>999</LogonCount><Username>Administrator</Username></AutoLogon>
-      <FirstLogonCommands>
-        <SynchronousCommand wcm:action="add"><Order>1</Order><CommandLine>cmd /c powercfg /h off</CommandLine></SynchronousCommand>
-        <SynchronousCommand wcm:action="add"><Order>2</Order><CommandLine>cmd /c reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v EnableLUA /t REG_DWORD /d 0 /f</CommandLine></SynchronousCommand>
-      </FirstLogonCommands>
-    </component>
-  </settings>
-</unattend>
-"@
+          </Disk>
+          </DiskConfiguration>
+          <ImageInstall><OSImage>
+          <InstallFrom><MetaData wcm:action="add"><Key>/IMAGE/INDEX</Key><Value>2</Value></MetaData></InstallFrom>
+          <InstallTo><DiskID>0</DiskID><PartitionID>3</PartitionID></InstallTo>
+          </OSImage></ImageInstall>
+          <UserData><AcceptEula>true</AcceptEula><FullName>Lab</FullName><Organization>Lab</Organization></UserData>
+          </component>
+          </settings>
+          <settings pass="specialize">
+          <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
+          <ComputerName>DC</ComputerName>
+          <TimeZone>Arab Standard Time</TimeZone>
+          </component>
+          </settings>
+          <settings pass="oobeSystem">
+          <component name="Microsoft-Windows-Shell-Setup" processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State">
+          <OOBE><HideEULAPage>true</HideEULAPage><SkipMachineOOBE>true</SkipMachineOOBE><SkipUserOOBE>true</SkipUserOOBE><HideLocalAccountScreen>true</HideLocalAccountScreen><HideOEMRegistrationScreen>true</HideOEMRegistrationScreen><HideOnlineAccountScreens>true</HideOnlineAccountScreens><HideWirelessSetupInOOBE>true</HideWirelessSetupInOOBE><ProtectYourPC>3</ProtectYourPC></OOBE>
+          <UserAccounts><AdministratorPassword><Value>$adminPwd</Value><PlainText>true</PlainText></AdministratorPassword></UserAccounts>
+          <AutoLogon><Password><Value>$adminPwd</Value><PlainText>true</PlainText></Password><Enabled>true</Enabled><LogonCount>999</LogonCount><Username>Administrator</Username></AutoLogon>
+          <FirstLogonCommands>
+          <SynchronousCommand wcm:action="add"><Order>1</Order><CommandLine>cmd /c powercfg /h off</CommandLine></SynchronousCommand>
+          <SynchronousCommand wcm:action="add"><Order>2</Order><CommandLine>cmd /c reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v EnableLUA /t REG_DWORD /d 0 /f</CommandLine></SynchronousCommand>
+          </FirstLogonCommands>
+          </component>
+          </settings>
+          </unattend>
+          "@
           Set-Content -Path "$dl\autounattend.xml" -Value $xml -Encoding UTF8
           Dismount-VHD -Path $ansVhd
 
@@ -135,14 +135,14 @@ jobs:
 
           # ---------- 5. screenshot from inside the guest ----------
           $shotPs = @'
-Add-Type -AssemblyName System.Windows.Forms,System.Drawing
-$b = New-Object System.Drawing.Bitmap 1024,768
-$g = [System.Drawing.Graphics]::FromImage($b)
-$g.CopyFromScreen(0,0,0,0,$b.Size)
-New-Item -ItemType Directory -Force -Path C:\shots | Out-Null
-$b.Save('C:\shots\test.png')
-"ok $((Get-Item C:\shots\test.png).Length)"
-'@
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $b = New-Object System.Drawing.Bitmap 1024,768
+          $g = [System.Drawing.Graphics]::FromImage($b)
+          $g.CopyFromScreen(0,0,0,0,$b.Size)
+          New-Item -ItemType Directory -Force -Path C:\shots | Out-Null
+          $b.Save('C:\shots\test.png')
+          "ok $((Get-Item C:\shots\test.png).Length)"
+          '@
           Invoke-Command -Session $sess -ScriptBlock { param($p) Set-Content -Path C:\shot.ps1 -Value $p } -ArgumentList $shotPs
           Invoke-Command -Session $sess -ScriptBlock {
               schtasks /create /tn shot /tr "powershell -ExecutionPolicy Bypass -File C:\shot.ps1" /sc once /st 23:59 /ru Administrator /rp 'P@ssw0rd2026!' /it /f | Out-Null
