@@ -80,22 +80,60 @@ Start-Sleep 10
 Front 'Windows Server Backup' | Out-Null
 Start-Sleep 3
 Shot 'w00_console' 'Windows Server Backup'
-L '--- open wizard via Actions menu ---'
-Press '%a' 2
-Shot 'w01_actionsmenu' ''
-Press '{DOWN}' 1
-Press '{DOWN}' 1
-Shot 'w02_menusel' ''
-Press '{ENTER}' 8
+L '--- diagnose UIA tree ---'
+$walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+function Dump($el, $depth) {
+    if ($depth -gt 4 -or -not $el) { return }
+    $kids = $el.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
+    foreach ($k in $kids) {
+        try { L ("uia " + ('  ' * $depth) + $k.Current.ControlType.ProgrammaticName + " | " + $k.Current.ClassName + " | " + $k.Current.Name) } catch {}
+        Dump $k ($depth + 1)
+    }
+}
+$wsb = $null
+foreach ($w in $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
+    try { if ($w.Current.Name -like '*Windows Server Backup*') { $wsb = $w } } catch {}
+}
+L ("wsb window found: " + [bool]$wsb)
+if ($wsb) { Dump $wsb 0 }
+function Titles { L ("windows: " + ((Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle }) -join ' || ')) }
+Titles
+L '--- try 1: uia element whose name contains Backup Once ---'
+$hit = $null
+if ($wsb) {
+    foreach ($e in $wsb.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+        try { if ($e.Current.Name -like 'Backup Once*') { $hit = $e; break } } catch {}
+    }
+}
+L ("contains-hit: " + [bool]$hit + " type=" + $(if ($hit) { $hit.Current.ControlType.ProgrammaticName } else { '' }))
+if ($hit) {
+    try { $hit.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { try { $hit.SetFocus(); Press '{ENTER}' 6 } catch { L 'invoke/enter failed' } }
+    Start-Sleep 8
+}
+Titles
 Shot 'w03_wizardopen' 'Backup Once'
 if (-not (Get-Process | Where-Object { $_.MainWindowTitle -like '*Backup Once*' })) {
-    L 'menu path failed, trying UIA hyperlink'
+    L '--- try 2: keyboard Actions menu ---'
     Front 'Windows Server Backup' | Out-Null
-    $b = Find-El 'Backup Once...' 'Hyperlink'
-    if (-not $b) { $b = Find-El 'Backup Once...' $null }
-    L ("uia backup-once: " + [bool]$b)
-    if ($b) { try { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { try { $b.SetFocus(); Press '{ENTER}' 6 } catch { L 'invoke failed' } }; Start-Sleep 6 }
+    Start-Sleep 2
+    Press '%a' 2
+    Shot 'w01_actionsmenu' ''
+    Titles
+    foreach ($k in @('{DOWN}','{DOWN}','{DOWN}','{DOWN}')) { Press $k 1; Shot ('w02_menu' + ($k -replace '[^A-Z]','')) '' }
+    Press '{ENTER}' 8
+    Titles
     Shot 'w04_wizardopen2' 'Backup Once'
+}
+if (-not (Get-Process | Where-Object { $_.MainWindowTitle -like '*Backup Once*' })) {
+    L '--- try 3: focus actions pane with Tab then arrows ---'
+    Front 'Windows Server Backup' | Out-Null
+    Start-Sleep 1
+    foreach ($i in 1..6) { Press '{TAB}' 1 }
+    Shot 'w04b_tabbed' 'Windows Server Backup'
+    Press '{DOWN}' 1; Press '{DOWN}' 1
+    Press '{ENTER}' 8
+    Titles
+    Shot 'w04c_entered' 'Backup Once'
 }
 Front 'Backup Once' | Out-Null
 Start-Sleep 2
