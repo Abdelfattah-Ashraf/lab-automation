@@ -490,6 +490,13 @@ switch ($Scenario) {
         Start-Sleep 25
         Save-Screen $Out
     }
+    'winver' {
+        Start-Process 'C:\Windows\System32\winver.exe' | Out-Null
+        $p = Wait-Window 'About Windows' 60
+        Focus-Window $p
+        Start-Sleep 4
+        Save-Screen $Out
+    }
     'explorer-path' {
         Start-Process explorer.exe $Arg1 | Out-Null
         Start-Sleep 6

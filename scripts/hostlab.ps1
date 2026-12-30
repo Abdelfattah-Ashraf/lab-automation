@@ -106,6 +106,13 @@ switch ($Lab) {
             Shot 'gpmc'          'dom_4' 'Tahani445307276.test' 'Tahani_445307276_OU'
         }
     }
+
+    1 {
+        # the real Windows Server 2022 the labs run on: sign-in, build proof, and Hyper-V Manager
+        Shot 'servermanager' 'lab1_9'
+        Shot 'winver'        'lab1_10'
+        Shot 'ps-command'    'lab1_11' "Get-ComputerInfo | Select-Object WindowsProductName,WindowsVersion,OsBuildNumber,OsArchitecture,CsName | Format-List; (Get-CimInstance Win32_OperatingSystem).Caption" '14'
+    }
     default { throw "host lab $Lab is not defined" }
 }
 Get-ChildItem C:\lab\shots | ForEach-Object { Write-Host "$($_.Name) $($_.Length)" }
