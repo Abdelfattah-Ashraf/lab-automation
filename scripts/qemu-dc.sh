@@ -2,7 +2,7 @@
 # Boot the pre-installed Windows Server 2022 eval VHD under QEMU TCG, finish OOBE, provision the DC.
 set -x
 sudo apt-get update -qq
-sudo apt-get install -y -qq qemu-system-x86 qemu-utils socat imagemagick ntfs-3g
+sudo apt-get install -y -qq qemu-system-x86 qemu-utils socat imagemagick ntfs-3g bc
 mkdir -p /tmp/shots
 MON=/tmp/mon
 shot() { echo "screendump /tmp/shots/$1.ppm" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 2; convert /tmp/shots/$1.ppm /tmp/shots/$1.png 2>/dev/null; rm -f /tmp/shots/$1.ppm; }
@@ -59,10 +59,20 @@ sleep 5
 PID=$(cat /tmp/qemu.pid)
 
 click() { echo "mouse_move $1 $2" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 0.3; echo "mouse_button 1" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 0.2; echo "mouse_button 0" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 0.4; }
-for i in $(seq 1 5); do sleep 60; shot "boot_$i"; done
-# OOBE password page: click each field, type, click Finish (screen is always 1024x768)
+bright() { echo "screendump /tmp/shots/probe.ppm" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 2; convert /tmp/shots/probe.ppm -colorspace Gray -format "%[fx:mean]" info: 2>/dev/null; }
+# wait for Windows to show a bright page (OOBE) before typing anything
+for i in $(seq 1 40); do
+  sleep 30
+  shot "boot_$i"
+  M=$(bright)
+  echo "boot t+$((i*30))s mean=$M"
+  if [ -n "$M" ] && [ "$(echo "$M > 0.15" | bc -l)" = "1" ]; then echo "OOBE visible"; break; fi
+done
+sleep 10
+shot "oobe_seen"
 click 375 306
 type_str "$PW"
+sleep 1
 click 375 355
 type_str "$PW"
 sleep 1
@@ -77,9 +87,9 @@ for i in $(seq 1 10); do
 done
 shot "desktop_check"
 key meta_l-r
-sleep 4
+sleep 5
 type_str 'powershell -ExecutionPolicy Bypass -File C:\guest-dc.ps1 -Stage 1'
-sleep 1
+sleep 2
 key ret
 sleep 30
 shot "stage1_start"
