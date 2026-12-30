@@ -440,6 +440,56 @@ switch ($Scenario) {
         Start-Sleep 25
         Save-Screen $Out
     }
+
+    'taskmgr-perf3' {
+        Start-Process taskmgr.exe | Out-Null
+        $p = Wait-Window 'Task Manager' 60
+        Start-Sleep 5
+        $win = Get-Window 'Task Manager'
+        $more = Find-Element $win 'More details' 'Button'
+        if ($more) { try { $more.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch {}; Start-Sleep 4 }
+        $tab = Find-Element $win 'Performance' 'TabItem'
+        if ($tab) { try { $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() } catch {}; Start-Sleep 3 }
+        $t2 = Find-Element (Get-Window 'Task Manager') 'Performance' 'TabItem'
+        if ($t2) { try { $t2.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() } catch {} }
+        Click-At 110 57
+        Start-Sleep 10
+        Save-Screen $Out
+    }
+    'perfmon-counters3' {
+        Start-Process 'C:\Windows\System32\perfmon.exe' | Out-Null
+        $p = Wait-Window 'Performance Monitor' 90
+        Focus-Window $p
+        Start-Sleep 10
+        [System.Windows.Forms.SendKeys]::SendWait("^i")
+        Start-Sleep 6
+        $dlg = Get-Window 'Add Counters'
+        if ($dlg) {
+            foreach ($pair in @(@('Processor','% Processor Time'), @('LogicalDisk','% Disk Time'), @('PhysicalDisk','Disk Bytes/sec'))) {
+                $obj = Find-Element $dlg $pair[0] 'TreeItem'
+                if ($obj) {
+                    try { $obj.SetFocus() } catch {}
+                    Start-Sleep 1
+                    [System.Windows.Forms.SendKeys]::SendWait("{RIGHT}")
+                    Start-Sleep 2
+                }
+                $cnt = Find-Element (Get-Window 'Add Counters') $pair[1] 'TreeItem'
+                if ($cnt) {
+                    try { $cnt.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() } catch {}
+                    Start-Sleep 1
+                }
+                $add = Find-Element (Get-Window 'Add Counters') 'Add >>' 'Button'
+                if ($add) { try { $add.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch {} }
+                Start-Sleep 2
+            }
+            $ok = Find-Element (Get-Window 'Add Counters') 'OK' 'Button'
+            if ($ok) { try { $ok.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch {} }
+            Start-Sleep 4
+            Focus-Window $p
+        }
+        Start-Sleep 25
+        Save-Screen $Out
+    }
     'explorer-path' {
         Start-Process explorer.exe $Arg1 | Out-Null
         Start-Sleep 6
