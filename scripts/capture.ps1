@@ -640,6 +640,24 @@ switch ($Scenario) {
         Start-Sleep 5
         Save-Window $Out 'Monthly_Report'
     }
+    'cmd-command2' {
+        Start-Process cmd.exe -ArgumentList "/k $Arg1" | Out-Null
+        $p = Wait-Window 'Command Prompt' 60
+        Focus-Window $p
+        $wait = 10
+        if ($Arg2) { $wait = [int]$Arg2 }
+        Start-Sleep $wait
+        Save-Window $Out 'Command Prompt'
+    }
+    'ps-command3' {
+        Start-Process powershell -ArgumentList '-NoExit','-Command',$Arg1 | Out-Null
+        $p = Wait-Window 'Windows PowerShell' 60
+        Focus-Window $p
+        $wait = 12
+        if ($Arg2) { $wait = [int]$Arg2 }
+        Start-Sleep $wait
+        Save-Window $Out 'Windows PowerShell'
+    }
     'explorer-path' {
         Start-Process explorer.exe $Arg1 | Out-Null
         Start-Sleep 6
