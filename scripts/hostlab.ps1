@@ -108,10 +108,13 @@ switch ($Lab) {
     }
 
     1 {
-        # the real Windows Server 2022 the labs run on: sign-in, build proof, and Hyper-V Manager
-        Shot 'servermanager' 'lab1_9'
-        Shot 'winver'        'lab1_10'
-        Shot 'ps-command'    'lab1_11' "Get-ComputerInfo | Select-Object WindowsProductName,WindowsVersion,OsBuildNumber,OsArchitecture,CsName | Format-List; (Get-CimInstance Win32_OperatingSystem).Caption" '14'
+        # the real Windows Server 2022 the labs run on: sign-in and build proof, cropped to the window
+        Shot 'servermanager2' 'lab1_7'
+        Shot 'ps-command2'    'lab1_8' "cd C:\; Get-ComputerInfo | Select-Object WindowsProductName,WindowsVersion,OsBuildNumber,OsArchitecture | Format-List" '14'
+    }
+    12 {
+        # only the perfmon figure for lab 10
+        Shot 'perfmon-counters4' 'lab10_3'
     }
     default { throw "host lab $Lab is not defined" }
 }

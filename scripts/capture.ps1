@@ -209,6 +209,50 @@ function Hide-Others {
 Hide-Others
 if ($Marker) { Open-Marker }
 
+
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class WinRect {
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr hWnd, out RECT r);
+    public static int[] Get(IntPtr h) {
+        RECT r; if (!GetWindowRect(h, out r)) return null;
+        return new int[] { r.Left, r.Top, r.Right, r.Bottom };
+    }
+}
+"@ -ErrorAction SilentlyContinue
+
+function Save-Window([string]$path, [string]$titlePart) {
+    $p = Get-Process | Where-Object { $_.MainWindowTitle -like "*$titlePart*" } | Select-Object -First 1
+    $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $bmp = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($bounds.X, $bounds.Y, 0, 0, $bmp.Size)
+    $done = $false
+    if ($p) {
+        $a = [WinRect]::Get($p.MainWindowHandle)
+        if ($a) {
+            $x = [Math]::Max(0, $a[0] - $bounds.X)
+            $y = [Math]::Max(0, $a[1] - $bounds.Y)
+            $w = [Math]::Min($bounds.Width - $x, $a[2] - $a[0])
+            $h = [Math]::Min($bounds.Height - $y, $a[3] - $a[1])
+            if ($w -gt 200 -and $h -gt 150) {
+                $crop = New-Object System.Drawing.Bitmap $w, $h
+                $g2 = [System.Drawing.Graphics]::FromImage($crop)
+                $g2.DrawImage($bmp, (New-Object System.Drawing.Rectangle 0, 0, $w, $h),
+                              (New-Object System.Drawing.Rectangle $x, $y, $w, $h),
+                              [System.Drawing.GraphicsUnit]::Pixel)
+                New-Item -ItemType Directory -Force -Path (Split-Path $path) | Out-Null
+                $crop.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+                $g2.Dispose(); $crop.Dispose(); $done = $true
+            }
+        }
+    }
+    $g.Dispose(); $bmp.Dispose()
+    if (-not $done) { Save-Screen $path }
+}
+
 switch ($Scenario) {
 
     # ---------------- Lab 2 / 3 / 4 / 5 / 6: AD consoles on the DC ----------------
@@ -495,6 +539,51 @@ switch ($Scenario) {
         $p = Wait-Window 'About Windows' 60
         Focus-Window $p
         Start-Sleep 4
+        Save-Screen $Out
+    }
+
+    'servermanager2' {
+        Start-Process 'C:\Windows\system32\ServerManager.exe' | Out-Null
+        $p = Wait-Window 'Server Manager' 90
+        Focus-Window $p
+        Start-Sleep 10
+        # dismiss the Azure Arc / Windows Admin Center notification so the dashboard is clear
+        Click-At 612 143
+        Start-Sleep 3
+        Save-Window $Out 'Server Manager'
+    }
+    'ps-command2' {
+        Start-Process powershell -ArgumentList '-NoExit','-Command',$Arg1 | Out-Null
+        $p = Wait-Window 'Windows PowerShell' 60
+        Focus-Window $p
+        Start-Sleep 10
+        Save-Window $Out 'Windows PowerShell'
+    }
+    'perfmon-counters4' {
+        Start-Process 'C:\Windows\System32\perfmon.exe' | Out-Null
+        $p = Wait-Window 'Performance Monitor' 90
+        Focus-Window $p
+        Start-Sleep 10
+        [System.Windows.Forms.SendKeys]::SendWait("^i")
+        Start-Sleep 6
+        foreach ($c in @('{%} Processor Time','{%} Disk Time','Disk Bytes/sec')) {
+            Click-At 300 522
+            Start-Sleep 1
+            [System.Windows.Forms.SendKeys]::SendWait("^a")
+            Start-Sleep 1
+            [System.Windows.Forms.SendKeys]::SendWait($c)
+            Start-Sleep 2
+            Click-At 456 522
+            Start-Sleep 3
+            Click-At 300 240
+            Start-Sleep 1
+            Click-At 458 559
+            Start-Sleep 3
+        }
+        Click-At 734 601
+        Start-Sleep 5
+        Focus-Window $p
+        Start-Sleep 25
         Save-Screen $Out
     }
     'explorer-path' {
