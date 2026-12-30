@@ -177,12 +177,20 @@ switch ($Lab) {
     }
     8 {
         Get-Shot 'DC' 'Administrator' 'feature-check' 'lab8_1' -wait 45
-        Get-Shot 'DC' 'Administrator' 'backup-once' 'lab8_2' -wait 60
-        Get-Shot 'DC' 'Administrator' 'backup-once' 'lab8_3' -wait 60
-        Get-Shot 'DC' 'Administrator' 'wbadmin' 'lab8_4' -wait 45
+        Get-Shot 'DC' 'Administrator' 'wb-backup-run' 'lab8_tmp' -wait 90
+        Get-Shot 'DC' 'Administrator' 'wb-backup-finish' 'lab8_tmp2' -wait 200
+        # delete the test file to simulate loss, then show the folder without it
+        $dc2 = Get-GuestSession 'DC' 'Administrator'
+        Invoke-Command -Session $dc2 -ScriptBlock { Remove-Item 'C:\Information_Systems_Department\Reports\Monthly_Report.txt' -Force -ErrorAction SilentlyContinue }
+        Remove-PSSession $dc2
         Get-Shot 'DC' 'Administrator' 'explorer-path' 'lab8_5' 'C:\Information_Systems_Department\Reports' -wait 30
-        Get-Shot 'DC' 'Administrator' 'recovery-wizard' 'lab8_6' -wait 60
+        Get-Shot 'DC' 'Administrator' 'wb-recover-run' 'lab8_tmp3' -wait 90
         Get-Shot 'DC' 'Administrator' 'notepad-report' 'lab8_7' -wait 30
+        foreach ($pair in @(@('lab8_f','lab8_2'), @('lab8_g','lab8_3'), @('lab8_i','lab8_4'), @('lab8_j','lab8_6'))) {
+            $src = "C:\lab\shots\$($pair[0]).png"; $dst = "C:\lab\shots\$($pair[1]).png"
+            if (Test-Path $src) { Copy-Item $src $dst -Force }
+        }
+        Remove-Item 'C:\lab\shots\lab8_tmp*.png','C:\lab\shots\lab8_a.png','C:\lab\shots\lab8_b.png','C:\lab\shots\lab8_c.png','C:\lab\shots\lab8_d.png','C:\lab\shots\lab8_e.png','C:\lab\shots\lab8_g.png','C:\lab\shots\lab8_h.png','C:\lab\shots\lab8_i.png','C:\lab\shots\lab8_j.png','C:\lab\shots\lab8_k.png' -Force -ErrorAction SilentlyContinue
     }
     9 {
         Get-Shot 'DC' 'Administrator' 'dhcp' 'lab9_1' 'dc.'+$Domain -wait 60
