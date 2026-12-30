@@ -6,6 +6,9 @@ $ErrorActionPreference = 'Stop'
 . C:\lab\lib.ps1
 New-Item -ItemType Directory -Force -Path 'C:\lab\shots' | Out-Null
 
+if (-not (Get-VMSwitch -Name LabNet -ErrorAction SilentlyContinue)) {
+    New-VMSwitch -Name LabNet -SwitchType Internal | Out-Null
+}
 $iso = 'C:\lab\iso'; $vms = 'C:\lab\vms'
 New-Item -ItemType Directory -Force -Path $iso,$vms | Out-Null
 
