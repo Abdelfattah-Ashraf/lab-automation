@@ -1,0 +1,40 @@
+name: probe
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - name: info
+        shell: pwsh
+        run: |
+          (Get-CimInstance Win32_OperatingSystem).Caption
+          Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All | Select-Object FeatureName,State | Format-List
+          Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-Hypervisor | Select-Object State | Format-List
+          (Get-Service vmms -ErrorAction SilentlyContinue).Status
+          systeminfo | Select-String 'Hyper-V'
+      - name: screen
+        shell: pwsh
+        run: |
+          quser
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.SystemInformation]::VirtualScreen | Format-List
+          Add-Type -AssemblyName System.Drawing
+          $b = New-Object System.Drawing.Bitmap 800,600
+          $g = [System.Drawing.Graphics]::FromImage($b)
+          try { $g.CopyFromScreen(0,0,0,0,$b.Size); 'capture ok' } catch { 'capture failed' }
+          $b.Save("$env:RUNNER_TEMP\shot.png")
+          'bytes: ' + (Get-Item "$env:RUNNER_TEMP\shot.png").Length
+          $sum=0; for($x=0;$x -lt 800;$x+=40){ for($y=0;$y -lt 600;$y+=40){ $p=$b.GetPixel($x,$y); $sum += $p.R+$p.G+$p.B } }
+          'pixel sum: ' + $sum
+      - name: hyperv
+        shell: pwsh
+        run: |
+          try { $r = Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart -ErrorAction Stop; 'restart needed: ' + $r.RestartNeeded } catch { 'enable failed: ' + $_.Exception.Message }
+          try { Get-VMHost | Select-Object Name | Format-List } catch { 'Get-VMHost failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-shot
+          path: runner.temp/shot.png
