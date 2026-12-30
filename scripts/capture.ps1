@@ -93,6 +93,47 @@ function Expand-Node($window, [string]$name) {
     return $false
 }
 
+
+function Get-Window([string]$titlePart) {
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    $cond = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::NameProperty, $titlePart)
+    $w = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $cond)
+    if ($w) { return $w }
+    $all = $root.FindAll([System.Windows.Automation.TreeScope]::Children,
+        [System.Windows.Automation.Condition]::TrueCondition)
+    foreach ($c in $all) { if ($c.Current.Name -like "*$titlePart*") { return $c } }
+    return $null
+}
+
+function Select-Tab($win, [string]$name) {
+    $tab = Find-Element $win $name 'TabItem'
+    if ($tab) {
+        $pat = $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+        try { $pat.Select(); Start-Sleep 2; return $true } catch { return $false }
+    }
+    return $false
+}
+
+function Add-Counter($dlg, [string]$section, [string]$counter) {
+    $sec = Find-Element $dlg $section 'TreeItem'
+    if (-not $sec) { return $false }
+    $pat = $sec.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    try { $pat.Expand() } catch { }
+    Start-Sleep 1
+    $c = Find-Element $dlg $counter 'TreeItem'
+    if (-not $c) { return $false }
+    $sel = $c.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+    try { $sel.Select() } catch { }
+    Start-Sleep 1
+    $add = Find-Element $dlg 'Add >>' 'Button'
+    if (-not $add) { $add = Find-Element $dlg 'Add' 'Button' }
+    if (-not $add) { return $false }
+    try { $add.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { return $false }
+    Start-Sleep 1
+    return $true
+}
+
 function Open-Console([string]$exe, [string]$titlePart, [int]$wait = 60) {
     Start-Process $exe | Out-Null
     $p = Wait-Window $titlePart $wait
@@ -238,6 +279,94 @@ switch ($Scenario) {
             }
         }
         Start-Sleep 6
+        Save-Screen $Out
+    }
+
+    'taskmgr-perf' {
+        Start-Process taskmgr.exe | Out-Null
+        $p = Wait-Window 'Task Manager' 60
+        Focus-Window $p
+        Start-Sleep 5
+        $win = Get-Window 'Task Manager'
+        if ($win) { Select-Tab $win 'Performance' | Out-Null }
+        Start-Sleep 8
+        Save-Screen $Out
+    }
+    'resmon-disk' {
+        Start-Process 'C:\Windows\System32\resmon.exe' | Out-Null
+        $p = Wait-Window 'Resource Monitor' 60
+        Focus-Window $p
+        Start-Sleep 5
+        $win = Get-Window 'Resource Monitor'
+        if ($win) { Select-Tab $win 'Disk' | Out-Null }
+        Start-Sleep 8
+        Save-Screen $Out
+    }
+    'perfmon-counters' {
+        Start-Process 'C:\Windows\System32\perfmon.exe' | Out-Null
+        $p = Wait-Window 'Performance Monitor' 90
+        Focus-Window $p
+        Start-Sleep 10
+        $win = Get-Window 'Performance Monitor'
+        if ($win) {
+            $node = Find-Element $win 'Performance Monitor' 'TreeItem'
+            if ($node) { try { $node.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() } catch {} }
+            Start-Sleep 3
+            [System.Windows.Forms.SendKeys]::SendWait("^i")
+            Start-Sleep 6
+        }
+        $dlg = Get-Window 'Add Counters'
+        if ($dlg) {
+            Add-Counter $dlg 'Processor' '% Processor Time' | Out-Null
+            Add-Counter $dlg 'LogicalDisk' '% Disk Time' | Out-Null
+            Add-Counter $dlg 'PhysicalDisk' 'Disk Bytes/sec' | Out-Null
+            $ok = Find-Element $dlg 'OK' 'Button'
+            if (-not $ok) { $ok = Find-Element $dlg 'Ok' 'Button' }
+            if ($ok) { try { $ok.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch {} }
+            Start-Sleep 3
+            Focus-Window $p
+        }
+        Start-Sleep 25
+        Save-Screen $Out
+    }
+    'eventvwr-system' {
+        Start-Process eventvwr.exe | Out-Null
+        $p = Wait-Window 'Event Viewer' 90
+        Focus-Window $p
+        Start-Sleep 10
+        $win = Get-Window 'Event Viewer'
+        if ($win) {
+            Expand-Node $win 'Windows Logs' | Out-Null
+            Start-Sleep 2
+            $sys = Find-Element $win 'System' 'TreeItem'
+            if ($sys) {
+                try { $sys.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() } catch {}
+                Start-Sleep 8
+            }
+            $item = $null
+            foreach ($nm in @('Event list','Event list pane','')) {
+                if ($nm) { $list = Find-Element $win $nm 'List' } else { $list = $null }
+                if (-not $list) {
+                    $list = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+                        (New-Object System.Windows.Automation.PropertyCondition(
+                            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                            [System.Windows.Automation.ControlType]::DataGrid)))
+                }
+                if ($list) {
+                    $item = $list.FindFirst([System.Windows.Automation.TreeScope]::Children,
+                        (New-Object System.Windows.Automation.PropertyCondition(
+                            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+                            [System.Windows.Automation.ControlType]::DataItem)))
+                    if ($item) { break }
+                }
+            }
+            if ($item) {
+                try { $item.SetFocus() } catch {}
+                Start-Sleep 1
+                [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
+                Start-Sleep 5
+            }
+        }
         Save-Screen $Out
     }
     'explorer-path' {
