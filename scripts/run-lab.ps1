@@ -154,19 +154,22 @@ switch ($Lab) {
         Get-Shot 'DC' 'Administrator' 'ou-security' 'lab4_4' $OU4 -wait 60
     }
     5 {
-        Get-Shot 'DC' 'Administrator' 'aduc-ou' 'lab5_1' $OU5 -wait 45
-        Get-Shot 'DC' 'Administrator' 'group-members' 'lab5_2' $Group5 -wait 60
-        Get-Shot 'DC' 'Administrator' 'ou-security' 'lab5_3' $OU5 -wait 60
-        Get-Shot 'DC' 'Administrator' 'gpmc' 'lab5_4' $Domain $OU5 -wait 60
-        Get-Shot 'PC1' 'LabUser' 'cmd-command' 'lab5_5' 'gpupdate /force & gpresult /r' -wait 60
+        Get-Shot 'DC' 'Administrator' 'aduc-ou' 'lab5_1' $OU5 -wait 45 -marker
+        Get-Shot 'DC' 'Administrator' 'group-members' 'lab5_2' $Group5 -wait 60 -marker
+        Get-Shot 'DC' 'Administrator' 'ou-security' 'lab5_3' $OU5 -wait 60 -marker
+        Get-Shot 'DC' 'Administrator' 'gpmc' 'lab5_4' $Domain $OU5 -wait 60 -marker
+        Set-ClientAutoLogon -User "Sara_$ID" -Netbios $Netbios -Password $SafeModePassword
+        Get-Shot 'PC1' "$Netbios\Sara_$ID" 'cmd-command' 'lab5_5' 'gpupdate /force & gpresult /r' -wait 70 -marker
+        Get-Shot 'PC1' "$Netbios\Sara_$ID" 'controlpanel' 'lab5_6' -wait 40 -marker
     }
     6 {
         Get-Shot 'DC' 'Administrator' 'aduc-ou' 'lab6_1' $OU5 -wait 45
         Get-Shot 'DC' 'Administrator' 'gpmc' 'lab6_2' $Domain $OU5 -wait 60
         Get-Shot 'DC' 'Administrator' 'gpmc' 'lab6_3' $Domain $OU5 -wait 60
-        Get-Shot 'PC1' 'LabUser' 'cmd-command' 'lab6_4' 'gpupdate /force' -wait 45
-        Get-Shot 'PC1' 'LabUser' 'cmd-command' 'lab6_5' 'gpresult /r' -wait 45
-        Get-Shot 'PC1' 'LabUser' 'controlpanel' 'lab6_6' -wait 30
+        Set-ClientAutoLogon -User "Sara_$ID" -Netbios $Netbios -Password $SafeModePassword
+        Get-Shot 'PC1' "$Netbios\Sara_$ID" 'cmd-command' 'lab6_4' 'gpupdate /force' -wait 60
+        Get-Shot 'PC1' "$Netbios\Sara_$ID" 'cmd-command' 'lab6_5' 'gpresult /r' -wait 60
+        Get-Shot 'PC1' "$Netbios\Sara_$ID" 'controlpanel' 'lab6_6' -wait 40
     }
     7 {
         Get-Shot 'DC' 'Administrator' 'explorer-path' 'lab7_1' 'C:\Information_Systems_Department' -wait 30

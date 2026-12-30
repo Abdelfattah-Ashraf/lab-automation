@@ -1,0 +1,29 @@
+name: lab6
+on:
+  workflow_dispatch:
+jobs:
+  lab6:
+    runs-on: windows-2022
+    timeout-minutes: 200
+    env:
+      LAB_DOMAIN: tahani445307276.test
+      LAB_NETBIOS: TAHANI445307276
+    steps:
+      - uses: actions/checkout@v4
+      - name: stage helper scripts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\lab | Out-Null
+          Copy-Item scripts\* C:\lab\ -Force
+      - name: stage1 - DC guest
+        shell: pwsh
+        run: ./scripts/stage1.ps1
+      - name: lab 8
+        shell: pwsh
+        run: ./scripts/run-lab.ps1 -Lab 6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab6
+          path: C:\lab\shots\*.png
+          if-no-files-found: warn

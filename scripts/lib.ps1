@@ -53,12 +53,13 @@ function Ensure-Console([string]$vmName) {
     }
 }
 
-function Get-Shot([string]$vmName, [string]$user, [string]$scenario, [string]$name, [string]$a1 = '', [string]$a2 = '', [int]$wait = 40) {
+function Get-Shot([string]$vmName, [string]$user, [string]$scenario, [string]$name, [string]$a1 = '', [string]$a2 = '', [int]$wait = 40, [switch]$marker) {
     Ensure-Console $vmName
     $guestPng = "C:\lab\shots\$name.png"
     $args = "-Scenario $scenario -Out `"$guestPng`""
     if ($a1) { $args += " -Arg1 `"$a1`"" }
     if ($a2) { $args += " -Arg2 `"$a2`"" }
+    if ($marker) { $args += " -Marker" }
     Invoke-InSession $vmName $user 'C:\lab\capture.ps1' $args $wait
     $local = "C:\lab\shots\$name.png"
     $ok = Copy-FromGuest $vmName $user $guestPng $local
@@ -159,4 +160,25 @@ public struct RECT { public int Left, Top, Right, Bottom; }
     New-Item -ItemType Directory -Force -Path (Split-Path $Path) | Out-Null
     $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png); $bmp.Dispose()
     Write-Host "window shot $Path ($w x $ht)"
+}
+
+# Switch PC1's auto-logon to a domain user so that user-level policies really apply in the
+# captured session, then wait for the reboot to finish.
+function Set-ClientAutoLogon {
+    param([string]$User, [string]$Netbios, [string]$Password)
+    $s = Get-GuestSession 'PC1' 'LabUser'
+    Invoke-Command -Session $s -ScriptBlock {
+        param($u, $d, $p)
+        try { Add-LocalGroupMember -Group 'Administrators' -Member "$d\$u" -ErrorAction SilentlyContinue } catch { }
+        $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
+        Set-ItemProperty $k DefaultUserName   $u
+        Set-ItemProperty $k DefaultDomainName $d
+        Set-ItemProperty $k DefaultPassword   $p
+        Set-ItemProperty $k AutoAdminLogon    '1'
+        Set-ItemProperty $k AutoLogonCount    999
+        shutdown /r /t 0
+    } -ArgumentList $User, $Netbios, $Password
+    Remove-PSSession $s -ErrorAction SilentlyContinue
+    Start-Sleep 150
+    Write-Host "client auto-logon switched to $Netbios\$User"
 }

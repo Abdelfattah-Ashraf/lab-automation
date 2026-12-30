@@ -4,11 +4,39 @@ param(
     [Parameter(Mandatory)] [string] $Scenario,
     [Parameter(Mandatory)] [string] $Out,
     [string] $Arg1 = '',
-    [string] $Arg2 = ''
+    [string] $Arg2 = '',
+    [switch] $Marker
 )
 
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+
+
+function Open-Marker {
+    $txt = @"
+462CIS-3  Networks Administration
+Lab#6 - Practical Assignment Group 2
+Instructor: Dr. Arwa Mohamed Eldhai
+Student: Tahani
+University ID: 445307276
+Evidence marker: NA-Tahani-445307276-Code
+"@
+    $f = 'C:\lab\marker.txt'
+    Set-Content -Path $f -Value $txt -Encoding UTF8
+    Start-Process notepad.exe -ArgumentList $f
+    Start-Sleep 4
+    $p = Get-Process notepad -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $p) { return }
+    $sig = @'
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int X, int Y, int cx, int cy, uint flags);
+'@
+    if (-not ('MarkerWin' -as [type])) { Add-Type -MemberDefinition $sig -Name MarkerWin -Namespace Lab -PassThru | Out-Null }
+    $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $w = 430; $h = 300
+    $x = $vs.Right - $w; $y = $vs.Top
+    [Lab.MarkerWin]::SetWindowPos($p.MainWindowHandle, [IntPtr](-1), $x, $y, $w, $h, 0x0040) | Out-Null
+    Start-Sleep 2
+}
 
 function Save-Screen([string]$path) {
     $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -118,6 +146,8 @@ function Send-Object-Properties {
     [System.Windows.Forms.SendKeys]::SendWait("%{ENTER}")
     Start-Sleep 4
 }
+
+if ($Marker) { Open-Marker }
 
 switch ($Scenario) {
 
