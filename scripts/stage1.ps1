@@ -84,6 +84,11 @@ $utf8Bom = New-Object System.Text.UTF8Encoding($true)
 Log ("answer file bytes: " + (Get-Item "$dl\autounattend.xml").Length)
 Dismount-VHD -Path $ansVhd
 
+# ---------- 2b. management tools (vmconnect) ----------
+if (-not (Test-Path 'C:\Program Files\Hyper-V\vmconnect.exe')) {
+    try { Install-WindowsFeature -Name Hyper-V-Tools -ErrorAction SilentlyContinue | Out-Null } catch { }
+}
+
 # ---------- 3. network + VM ----------
 if (-not (Get-VMSwitch -Name LabNet -ErrorAction SilentlyContinue)) {
     New-VMSwitch -Name LabNet -SwitchType Internal | Out-Null
@@ -107,11 +112,24 @@ Log 'DC started, waiting for the guest to answer PowerShell Direct'
 # ---------- 4. wait for the guest ----------
 $cred = New-Object System.Management.Automation.PSCredential('Administrator', (ConvertTo-SecureString $adminPwd -AsPlainText -Force))
 $ok = $false
+$diagShot = $false
+$start = Get-Date
 $deadline = (Get-Date).AddMinutes(45)
 while ((Get-Date) -lt $deadline) {
     try { $hb = (Get-VMIntegrationService -VMName DC -Name Heartbeat).PrimaryStatusDescription } catch { $hb = 'n/a' }
     $cpu = try { [math]::Round((Get-VM DC).CPUUsage, 0) } catch { -1 }
-    Write-Host "$((Get-Date).ToString('HH:mm:ss')) vm=$((Get-VM DC).State) heartbeat=$hb cpu=${cpu}%"
+    $vhdx = try { [math]::Round((Get-Item (Join-Path $vmDir 'DC.vhdx')).Length / 1GB, 2) } catch { -1 }
+    Write-Host "$((Get-Date).ToString('HH:mm:ss')) vm=$((Get-VM DC).State) heartbeat=$hb cpu=${cpu}% vhdx=${vhdx}GB"
+    if (-not $diagShot -and $vhdx -ge 0 -and ((Get-Date) -gt $start.AddMinutes(4))) {
+        $diagShot = $true
+        try {
+            New-Item -ItemType Directory -Force -Path 'C:\lab\shots' | Out-Null
+            $vc = Start-Process 'C:\Program Files\Hyper-V\vmconnect.exe' -ArgumentList 'localhost','DC' -PassThru -ErrorAction Stop
+            Start-Sleep 10
+            Save-WindowShotTitle -TitleLike 'DC' -Path 'C:\lab\shots\diag_console.png' -TimeoutSec 20
+            Stop-Process -Id $vc.Id -Force -ErrorAction SilentlyContinue
+        } catch { Write-Host "console shot: $($_.Exception.Message)" }
+    }
     try {
         $sess = New-PSSession -VMName DC -Credential $cred -ErrorAction Stop
         $ok = $true
