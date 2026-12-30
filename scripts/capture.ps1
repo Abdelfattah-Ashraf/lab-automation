@@ -359,5 +359,66 @@ switch ($Scenario) {
         Start-Sleep 5
         Save-Screen (Join-Path $dir 'lab8_k.png')            # select backup date
     }
+
+    # ---------------- Lab 1: Hyper-V Manager GUI, VM settings pages ----------------
+    'hyperv-gui' {
+        $dir = Split-Path $Out -Parent
+        $vmName = $Arg1
+        $p = Open-Console 'C:\Windows\System32\virtmgmt.msc' 'Hyper-V Manager' 150
+        Start-Sleep 6
+        $root = [System.Windows.Automation.AutomationElement]::RootElement
+        # expand the host node in the left tree
+        $hostNode = Find-Element $root $env:COMPUTERNAME 'TreeItem'
+        if ($hostNode) {
+            try {
+                $ec = $hostNode.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+                $ec.Expand()
+            } catch { }
+            Start-Sleep 3
+        }
+        Save-Screen (Join-Path $dir 'hv_1.png')      # Hyper-V Manager with the VM list
+        # select the VM in the list
+        $vmItem = Find-Element $root $vmName 'ListItem'
+        if (-not $vmItem) { $vmItem = Find-Element $root $vmName 'DataItem' }
+        if ($vmItem) { try { $vmItem.SetFocus() } catch {}; Start-Sleep 2 }
+        Save-Screen (Join-Path $dir 'hv_2.png')      # VM selected, Actions pane
+        # open its Settings dialog
+        $setBtn = Find-Element $root 'Settings...' 'Button'
+        if (-not $setBtn) { $setBtn = Find-Element $root 'Settings...' 'Hyperlink' }
+        if ($setBtn) { Invoke-Button $setBtn } else {
+            if ($vmItem) { try { $vmItem.SetFocus() } catch {} }
+            [System.Windows.Forms.SendKeys]::SendWait('+{F10}')
+            Start-Sleep 2
+            [System.Windows.Forms.SendKeys]::SendWait('s')
+            Start-Sleep 1
+            [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        }
+        Start-Sleep 6
+        $dlg = Wait-Window 'Settings for' 60
+        Focus-Window $dlg
+        Start-Sleep 3
+        foreach ($pair in @(@('Memory','hv_3'), @('Processor','hv_4'), @('Hard Drive','hv_5'), @('Network Adapter','hv_6'))) {
+            $node = Find-Element $root $pair[0] 'TreeItem'
+            if ($node) {
+                try {
+                    $sel = $node.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+                    $sel.Select()
+                } catch { try { $node.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait(' ') } catch {} }
+                Start-Sleep 3
+                Save-Screen (Join-Path $dir "$($pair[1]).png")
+            }
+        }
+        [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+        Start-Sleep 2
+        # also capture the Virtual Switch Manager showing the virtual switch
+        $act = Find-Element $root 'Virtual Switch Manager...' 'Button'
+        if (-not $act) { $act = Find-Element $root 'Virtual Switch Manager...' 'Hyperlink' }
+        if ($act) {
+            Invoke-Button $act
+            Start-Sleep 8
+            Save-Screen (Join-Path $dir 'hv_7.png')
+            [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+        }
+    }
     default { throw "unknown scenario $Scenario" }
 }
