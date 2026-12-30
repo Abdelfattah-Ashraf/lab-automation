@@ -59,19 +59,32 @@ sleep 5
 PID=$(cat /tmp/qemu.pid)
 
 for i in $(seq 1 5); do sleep 60; shot "boot_$i"; done
-# OOBE: type the administrator password twice, then Finish
+# OOBE page 1: administrator password (typed twice), then Finish
 key tab
 type_str "$PW"
 key tab
 type_str "$PW"
 sleep 1
-shot "oobe_typed"
 key tab
 key ret
+sleep 40
+shot "oobe_pw_done"
+# walk the remaining OOBE pages (region, keyboard, license) with Next/Enter
+for i in $(seq 1 12); do
+  shot "oobe_$i"
+  key ret
+  sleep 25
+done
+shot "desktop_check"
+# run the provisioning script explicitly
+key meta_l-r
+sleep 4
+type_str 'powershell -ExecutionPolicy Bypass -File C:\guest-dc.ps1 -Stage 1'
+sleep 1
+key ret
 sleep 30
-shot "oobe_done"
-for i in $(seq 1 6); do sleep 30; shot "login_$i"; done
-for i in $(seq 1 20); do sleep 60; shot "s1_$i"; done
-for i in $(seq 1 20); do sleep 60; shot "s2_$i"; done
+shot "stage1_start"
+for i in $(seq 1 22); do sleep 60; shot "s1_$i"; done
+for i in $(seq 1 25); do sleep 60; shot "s2_$i"; done
 kill $PID 2>/dev/null || true
 ls -l /tmp/shots | tail -5
