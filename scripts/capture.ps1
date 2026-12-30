@@ -304,5 +304,60 @@ switch ($Scenario) {
         Start-Sleep 5
         Save-Screen $Out
     }
+
+    # ---------------- Lab 8: walk the Windows Server Backup wizards and save each page ----------------
+    'wb-backup-run' {
+        $dir = Split-Path $Out -Parent
+        $p = Open-Console 'C:\Windows\system32\wbadmin.msc' 'Windows Server Backup' 120
+        Start-Sleep 3
+        Save-Screen (Join-Path $dir 'lab8_a.png')            # console
+        $b = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Backup Once...' 'Button'
+        if ($b) { Invoke-Button $b; Start-Sleep 5 }
+        Save-Screen (Join-Path $dir 'lab8_b.png')            # backup options
+        [System.Windows.Forms.SendKeys]::SendWait('%N')      # Next
+        Start-Sleep 4
+        Save-Screen (Join-Path $dir 'lab8_c.png')            # select backup configuration
+        $r = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Custom' 'RadioButton'
+        if ($r) { $sel = $r.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern); $sel.Select(); Start-Sleep 2 }
+        [System.Windows.Forms.SendKeys]::SendWait('%N')
+        Start-Sleep 5
+        Save-Screen (Join-Path $dir 'lab8_d.png')            # select items
+        $add = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Add Items' 'Button'
+        if ($add) { Invoke-Button $add; Start-Sleep 4 }
+        Save-Screen (Join-Path $dir 'lab8_e.png')            # add items dialog
+    }
+    'wb-backup-finish' {
+        $dir = Split-Path $Out -Parent
+        # the Add Items dialog is open: tick the departmental folder, confirm, then walk to the end
+        $tree = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Local Disk (C:)' 'TreeItem'
+        if ($tree) { try { $tree.SetFocus() } catch {}; [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Start-Sleep 1 }
+        $item = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Information_Systems_Department' 'TreeItem'
+        if ($item) { try { $item.SetFocus() } catch {}; [System.Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep 1 }
+        Save-Screen (Join-Path $dir 'lab8_f.png')            # folder ticked
+        [System.Windows.Forms.SendKeys]::SendWait('%O')      # OK
+        Start-Sleep 3
+        [System.Windows.Forms.SendKeys]::SendWait('%N')      # Next -> destination
+        Start-Sleep 4
+        Save-Screen (Join-Path $dir 'lab8_g.png')            # destination page
+        [System.Windows.Forms.SendKeys]::SendWait('%N')      # Next -> advanced/summary
+        Start-Sleep 3
+        [System.Windows.Forms.SendKeys]::SendWait('%N')
+        Start-Sleep 3
+        Save-Screen (Join-Path $dir 'lab8_h.png')            # confirmation
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') # start the backup
+        Start-Sleep 90
+        Save-Screen (Join-Path $dir 'lab8_i.png')            # progress / completed
+    }
+    'wb-recover-run' {
+        $dir = Split-Path $Out -Parent
+        $p = Open-Console 'C:\Windows\system32\wbadmin.msc' 'Windows Server Backup' 120
+        Start-Sleep 3
+        $b = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Recover...' 'Button'
+        if ($b) { Invoke-Button $b; Start-Sleep 5 }
+        Save-Screen (Join-Path $dir 'lab8_j.png')            # recovery wizard first page
+        [System.Windows.Forms.SendKeys]::SendWait('%N')
+        Start-Sleep 5
+        Save-Screen (Join-Path $dir 'lab8_k.png')            # select backup date
+    }
     default { throw "unknown scenario $Scenario" }
 }
