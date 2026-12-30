@@ -1,0 +1,17 @@
+name: qemuvhd
+on:
+  workflow_dispatch:
+jobs:
+  qemuvhd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: windows server 2022 eval vhd under qemu tcg
+        run: bash scripts/qemu-vhd.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qemuvhd-shots
+          path: /tmp/shots/*
+          if-no-files-found: warn
