@@ -176,7 +176,7 @@ switch ($Lab) {
         Get-Shot 'PC1' 'LabUser' 'explorer-path' 'lab7_5' '\\DC\Information_Systems_Department' -wait 35
     }
     8 {
-        Get-Shot 'DC' 'Administrator' 'servermanager-features' 'lab8_1' -wait 45
+        Get-Shot 'DC' 'Administrator' 'feature-check' 'lab8_1' -wait 45
         Get-Shot 'DC' 'Administrator' 'backup-once' 'lab8_2' -wait 60
         Get-Shot 'DC' 'Administrator' 'backup-once' 'lab8_3' -wait 60
         Get-Shot 'DC' 'Administrator' 'wbadmin' 'lab8_4' -wait 45

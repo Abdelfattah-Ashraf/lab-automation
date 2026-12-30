@@ -72,6 +72,42 @@ function Open-Console([string]$exe, [string]$titlePart, [int]$wait = 60) {
     return $p
 }
 
+
+function Invoke-Button($el) {
+    $pat = $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+    $pat.Invoke()
+}
+
+function Select-Tab([string]$name) {
+    $el = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) $name 'TabItem'
+    if ($el) {
+        $sel = $el.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+        $sel.Select()
+        Start-Sleep 2
+        return $true
+    }
+    return $false
+}
+
+function Select-Object-InAd([string]$name) {
+    # type the name into the ADUC list view search and open the first match
+    Start-Sleep 3
+    [System.Windows.Forms.SendKeys]::SendWait("{TAB}")
+    Start-Sleep 1
+    $el = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) $name 'ListItem'
+    if ($el) {
+        try { $el.SetFocus() } catch { }
+        Start-Sleep 1
+        return $true
+    }
+    return $false
+}
+
+function Send-Object-Properties {
+    [System.Windows.Forms.SendKeys]::SendWait("%{ENTER}")
+    Start-Sleep 4
+}
+
 switch ($Scenario) {
 
     # ---------------- Lab 2 / 3 / 4 / 5 / 6: AD consoles on the DC ----------------
@@ -152,6 +188,65 @@ switch ($Scenario) {
         $p = Wait-Window 'Command Prompt' 60
         Focus-Window $p
         Start-Sleep 6
+        Save-Screen $Out
+    }
+
+    # ---------------- AD object dialogs (UI Automation) ----------------
+    'logon-hours' {
+        $p = Open-Console 'dsa.msc' 'Active Directory Users and Computers' 90
+        Select-Object-InAd $Arg1
+        Send-Object-Properties
+        $acct = Select-Tab 'Account'
+        $btn = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Logon Hours...' 'Button'
+        if ($btn) { (Invoke-Button $btn) ; Start-Sleep 3 }
+        Save-Screen $Out
+    }
+    'logon-workstations' {
+        $p = Open-Console 'dsa.msc' 'Active Directory Users and Computers' 90
+        Select-Object-InAd $Arg1
+        Send-Object-Properties
+        Select-Tab 'Account' | Out-Null
+        $btn = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Log On To...' 'Button'
+        if ($btn) { Invoke-Button $btn; Start-Sleep 3 }
+        Save-Screen $Out
+    }
+    'group-members' {
+        $p = Open-Console 'dsa.msc' 'Active Directory Users and Computers' 90
+        Select-Object-InAd $Arg1
+        Send-Object-Properties
+        Select-Tab 'Members' | Out-Null
+        Start-Sleep 2
+        Save-Screen $Out
+    }
+    'ou-security' {
+        $p = Open-Console 'dsa.msc' 'Active Directory Users and Computers' 90
+        Select-Object-InAd $Arg1
+        Send-Object-Properties
+        Select-Tab 'Security' | Out-Null
+        Start-Sleep 1
+        $btn = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Advanced' 'Button'
+        if ($btn) { Invoke-Button $btn; Start-Sleep 4 }
+        Save-Screen $Out
+    }
+    'controlpanel' {
+        Start-Process control.exe | Out-Null
+        Start-Sleep 6
+        Save-Screen $Out
+    }
+    'resmon' {
+        Start-Process resmon.exe | Out-Null
+        $p = Wait-Window 'Resource Monitor' 60
+        Focus-Window $p
+        $tab = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Disk' 'TabItem'
+        if ($tab) { (Invoke-Button $tab); Start-Sleep 2 }
+        Start-Sleep 3
+        Save-Screen $Out
+    }
+    'feature-check' {
+        Start-Process powershell.exe -ArgumentList "-NoExit -Command `"Get-WindowsFeature Windows-Server-Backup,DHCP,AD-Domain-Services,DNS | Format-Table Name,InstallState -AutoSize`"" | Out-Null
+        $p = Wait-Window 'Windows PowerShell' 60
+        Focus-Window $p
+        Start-Sleep 10
         Save-Screen $Out
     }
     default { throw "unknown scenario $Scenario" }
