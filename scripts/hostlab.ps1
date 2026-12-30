@@ -194,18 +194,18 @@ switch ($Lab) {
                 Format-Volume -Partition $pt -FileSystem NTFS -NewFileSystemLabel 'BackupDisk' -Confirm:$false | Out-Null
             }
         }
-        Shot 'ps-command3' 'lab8_1' "Get-WindowsFeature Windows-Server-Backup | Format-Table Name,InstallState -AutoSize" '12'
+        Shot 'ps-crop' 'lab8_1' "Get-WindowsFeature Windows-Server-Backup | Format-Table Name,InstallState -AutoSize" '14'
         # run the backup itself (not photographed), then photograph its real results
         wbadmin start backup -backupTarget:B: -include:C:\Information_Systems_Department -quiet | Out-Null
         Start-Sleep 5
-        Shot 'cmd-command2' 'lab8_2' 'wbadmin get versions -backupTarget:B:' '12'
+        Shot 'cmd-crop' 'lab8_2' 'wbadmin get versions -backupTarget:B:' '12'
         Shot 'wbconsole2'   'lab8_3'
         Remove-Item 'C:\Information_Systems_Department\Reports\Monthly_Report.txt' -Force
         Shot 'explorer-path2' 'lab8_5' 'C:\Information_Systems_Department\Reports'
         $rec = "$v = (wbadmin get versions -backupTarget:B: | Select-String 'Version identifier').ToString().Split(':')[1].Trim(); " +
                "wbadmin start recovery -version:$v -itemType:File -items:'C:\Information_Systems_Department\Reports\Monthly_Report.txt' -recoveryTarget:'C:\Information_Systems_Department\Reports' -quiet; " +
                "Get-ChildItem 'C:\Information_Systems_Department\Reports' | Format-Table Name,Length"
-        Shot 'ps-command3' 'lab8_6' $rec '40'
+        Shot 'ps-crop' 'lab8_6' $rec '45'
         Shot 'notepad-report2' 'lab8_7'
     }
     default { throw "host lab $Lab is not defined" }

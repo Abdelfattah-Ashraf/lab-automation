@@ -223,6 +223,30 @@ public class WinRect {
 }
 "@ -ErrorAction SilentlyContinue
 
+function Save-WindowProc([string]$path, $proc) {
+    $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
+    $done = $false
+    if ($proc -and -not $proc.HasExited) {
+        $a = [WinRect]::Get($proc.MainWindowHandle)
+        if ($a) {
+            $x = [Math]::Max(0, $a[0] - $b.X); $y = [Math]::Max(0, $a[1] - $b.Y)
+            $w = [Math]::Min($b.Width - $x, $a[2] - $a[0]); $h = [Math]::Min($b.Height - $y, $a[3] - $a[1])
+            if ($w -gt 200 -and $h -gt 150) {
+                $crop = New-Object System.Drawing.Bitmap $w, $h
+                $g2 = [System.Drawing.Graphics]::FromImage($crop)
+                $g2.DrawImage($bmp, (New-Object System.Drawing.Rectangle 0,0,$w,$h), (New-Object System.Drawing.Rectangle $x,$y,$w,$h), [System.Drawing.GraphicsUnit]::Pixel)
+                New-Item -ItemType Directory -Force -Path (Split-Path $path) | Out-Null
+                $crop.Save($path, [System.Drawing.Imaging.ImageFormat]::Png); $g2.Dispose(); $crop.Dispose(); $done = $true
+            }
+        }
+    }
+    $g.Dispose(); $bmp.Dispose()
+    if (-not $done) { throw "no window to crop for $path" }
+}
+
 function Save-Window([string]$path, [string]$titlePart) {
     $p = Get-Process | Where-Object { $_.MainWindowTitle -like "*$titlePart*" } | Select-Object -First 1
     $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -657,6 +681,27 @@ switch ($Scenario) {
         if ($Arg2) { $wait = [int]$Arg2 }
         Start-Sleep $wait
         Save-Window $Out 'Windows PowerShell'
+    }
+
+    'cmd-crop' {
+        $proc = Start-Process cmd.exe -ArgumentList "/k cd /d C:\ && $Arg1" -WorkingDirectory 'C:\' -PassThru
+        Start-Sleep 6
+        $p = Get-Process -Id $proc.Id -ErrorAction SilentlyContinue
+        if ($p) { Focus-Window $p }
+        $wait = 12
+        if ($Arg2) { $wait = [int]$Arg2 }
+        Start-Sleep $wait
+        Save-WindowProc $Out (Get-Process -Id $proc.Id -ErrorAction SilentlyContinue)
+    }
+    'ps-crop' {
+        $proc = Start-Process powershell -ArgumentList '-NoExit','-Command',("cd C:\; " + $Arg1) -WorkingDirectory 'C:\' -PassThru
+        Start-Sleep 6
+        $p = Get-Process -Id $proc.Id -ErrorAction SilentlyContinue
+        if ($p) { Focus-Window $p }
+        $wait = 14
+        if ($Arg2) { $wait = [int]$Arg2 }
+        Start-Sleep $wait
+        Save-WindowProc $Out (Get-Process -Id $proc.Id -ErrorAction SilentlyContinue)
     }
     'explorer-path' {
         Start-Process explorer.exe $Arg1 | Out-Null
