@@ -42,7 +42,19 @@ function Copy-FromGuest([string]$vmName, [string]$user, [string]$guestPath, [str
 }
 
 # Takes one screenshot of the guest desktop and stores it under shots/
+function Ensure-Console([string]$vmName) {
+    # a VMConnect window keeps an interactive console session alive in the guest, so the
+    # windows really render and can be captured
+    $script:consoles = @{}
+    if (-not $script:consoles.ContainsKey($vmName)) {
+        Start-Process vmconnect.exe -ArgumentList 'localhost', $vmName
+        Start-Sleep 8
+        $script:consoles[$vmName] = $true
+    }
+}
+
 function Get-Shot([string]$vmName, [string]$user, [string]$scenario, [string]$name, [string]$a1 = '', [string]$a2 = '', [int]$wait = 40) {
+    Ensure-Console $vmName
     $guestPng = "C:\lab\shots\$name.png"
     $args = "-Scenario $scenario -Out `"$guestPng`""
     if ($a1) { $args += " -Arg1 `"$a1`"" }
