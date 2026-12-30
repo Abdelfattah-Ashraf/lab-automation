@@ -6,8 +6,8 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 350
     env:
-      LAB_DOMAIN: tahani445302729.test
-      LAB_NETBIOS: TAHANI445302729
+      LAB_DOMAIN: tahani445307276.test
+      LAB_NETBIOS: TAHANI445307276
     steps:
       - uses: actions/checkout@v4
       - name: stage1 - Windows Server 2022 guest (DC)
