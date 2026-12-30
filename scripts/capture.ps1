@@ -586,6 +586,38 @@ switch ($Scenario) {
         Start-Sleep 25
         Save-Screen $Out
     }
+    'perfmon-counters5' {
+        Start-Process 'C:\Windows\System32\perfmon.exe' | Out-Null
+        $p = Wait-Window 'Performance Monitor' 90
+        Focus-Window $p
+        Start-Sleep 10
+        [System.Windows.Forms.SendKeys]::SendWait("^i")
+        Start-Sleep 6
+        $paths = @('\\Processor{(}_Total{)}\\% Processor Time',
+                   '\\LogicalDisk{(}_Total{)}\\% Disk Time',
+                   '\\PhysicalDisk{(}_Total{)}\\Disk Bytes/sec')
+        foreach ($c in $paths) {
+            Click-At 300 522
+            Start-Sleep 1
+            [System.Windows.Forms.SendKeys]::SendWait("^a")
+            Start-Sleep 1
+            [System.Windows.Forms.SendKeys]::SendWait($c)
+            Start-Sleep 2
+            Click-At 456 522
+            Start-Sleep 3
+            Click-At 300 240
+            Start-Sleep 1
+            Click-At 458 559
+            Start-Sleep 3
+            Click-At 669 416   # dismiss the "already selected" message if it appeared
+            Start-Sleep 2
+        }
+        Click-At 734 601
+        Start-Sleep 6
+        Focus-Window $p
+        Start-Sleep 25
+        Save-Screen $Out
+    }
     'explorer-path' {
         Start-Process explorer.exe $Arg1 | Out-Null
         Start-Sleep 6

@@ -114,7 +114,7 @@ switch ($Lab) {
     }
     12 {
         # only the perfmon figure for lab 10
-        Shot 'perfmon-counters4' 'lab10_3'
+        Shot 'perfmon-counters5' 'lab10_3'
     }
 
     18 {
@@ -172,6 +172,10 @@ switch ($Lab) {
         if ($size -gt 2) { Write-Host "VERDICT: guest is installing (vhdx grew to $size GB)" }
         elseif ($hb -ne 'OK') { Write-Host "VERDICT: guest never started executing (vhdx $size GB, heartbeat $hb)" }
         else { Write-Host "VERDICT: heartbeat ok" }
+    }
+
+    21 {
+        & powershell -ExecutionPolicy Bypass -File C:\lab\wbdiag.ps1
     }
     default { throw "host lab $Lab is not defined" }
 }
