@@ -201,7 +201,15 @@ switch ($Scenario) {
         Start-Process taskmgr.exe | Out-Null
         $p = Wait-Window 'Task Manager' 60
         Focus-Window $p
-        Start-Sleep 5
+        Start-Sleep 4
+        # open the full view and the Performance tab so the graphs are visible
+        $md = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'More details' 'Button'
+        if ($md) { Invoke-Button $md; Start-Sleep 5 }
+        if (-not (Select-Tab 'Performance')) {
+            $pt = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Performance' 'TabItem'
+            if ($pt) { try { $pt.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() } catch {} }
+        }
+        Start-Sleep 6
         Save-Screen $Out
     }
     'perfmon' {
@@ -215,7 +223,17 @@ switch ($Scenario) {
         Start-Process eventvwr.exe | Out-Null
         $p = Wait-Window 'Event Viewer' 90
         Focus-Window $p
-        Start-Sleep 8
+        Start-Sleep 12
+        # open Windows Logs > System so a real event list with details is on screen
+        $root = [System.Windows.Automation.AutomationElement]::RootElement
+        foreach ($n in 'Windows Logs','System') {
+            $node = Find-Element $root $n 'TreeItem'
+            if ($node) {
+                try { $node.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('{RIGHT}'); Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') } catch {}
+                Start-Sleep 4
+            }
+        }
+        Start-Sleep 6
         Save-Screen $Out
     }
     'explorer-path' {
