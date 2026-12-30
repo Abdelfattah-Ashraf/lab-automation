@@ -128,12 +128,19 @@ function Open-SettingsDialog([string]$vm) {
 }
 
 function Shoot-Vm([string]$vm, $pages) {
-    Click-Named -Name $vm -Type 'ListItem' -Wait 3 | Out-Null
+    $root = [System.Windows.Automation.AutomationElement]::RootElement
+    $row = Find-Element $root $vm 'ListItem'
+    if (-not $row) { $row = Find-Element $root $vm 'DataItem' }
+    if ($row) { Mouse-Click-Element $row | Out-Null } else { Click-Named -Name $vm -Type 'ListItem' -Wait 2 | Out-Null }
+    Start-Sleep 2
     $opened = Open-SettingsDialog $vm
     if (-not $opened) { Write-Host "settings dialog did not open for $vm"; return }
     Start-Sleep 3
+    $dlg = Get-WindowByTitle 'Settings for'
     foreach ($p in $pages) {
-        Click-Named -Name $p.Key -Type 'TreeItem' -Wait 3 | Out-Null
+        $node = Find-InWindow $dlg $p.Key 'TreeItem'
+        if ($node) { Mouse-Click-Element $node | Out-Null } else { Write-Host "page $($p.Key) not found in the tree" }
+        Start-Sleep 2
         try { Save-WindowShotTitle -TitleLike 'Settings for' -Path "C:\lab\shots\$($p.Value).png" -TimeoutSec 15 } catch { Write-Host "page $($p.Key): $_" }
     }
     Dismiss 'Settings for'

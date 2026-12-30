@@ -198,3 +198,32 @@ function Invoke-Button($el) {
     try { $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
     catch { try { $el.SetFocus(); [System.Windows.Forms.SendKeys]::SendWait('{ENTER}') } catch {} }
 }
+
+function Mouse-Click-Element($el) {
+    if (-not $el) { return $false }
+    $sig = @'
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern void mouse_event(uint dwFlags, uint dx, uint dy, uint dwData, int dwExtraInfo);
+'@
+    if (-not ('LabMouse' -as [type])) { Add-Type -MemberDefinition $sig -Name LabMouse -Namespace Lab -PassThru | Out-Null }
+    $r = $el.Current.BoundingRectangle
+    if ($r.Width -le 0) { return $false }
+    [Lab.LabMouse]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
+    Start-Sleep -Milliseconds 400
+    [Lab.LabMouse]::mouse_event(0x0002, 0, 0, 0, 0)
+    Start-Sleep -Milliseconds 120
+    [Lab.LabMouse]::mouse_event(0x0004, 0, 0, 0, 0)
+    Start-Sleep 2
+    return $true
+}
+
+function Find-InWindow($window, [string]$name, [string]$type) {
+    if (-not $window) { return $null }
+    $cond = New-Object System.Windows.Automation.AndCondition(
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::NameProperty, $name)),
+        (New-Object System.Windows.Automation.PropertyCondition(
+            [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+            [System.Windows.Automation.ControlType]::$type)))
+    return $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+}
