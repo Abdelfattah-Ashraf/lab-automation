@@ -58,6 +58,54 @@ switch ($Lab) {
         Shot 'ps-command' 'lab8_6' $rec '60'
         Shot 'notepad-report' 'lab8_7'
     }
+
+    0 {
+        # promote the runner host itself to a domain controller and capture the DC-side consoles.
+        # no guest VM is involved: Hyper-V guests never boot on this runner (heartbeat No Contact, cpu 0%).
+        Install-WindowsFeature -Name AD-Domain-Services,DNS,GPMC,RSAT-ADDS,RSAT-DHCP,DHCP -IncludeManagementTools | Out-Null
+        Import-Module ADDSDeployment
+        $dsrm = ConvertTo-SecureString 'P@ssw0rd2026!' -AsPlainText -Force
+        try {
+            Install-ADDSForest -DomainName 'Tahani445307276.test' -DomainNetbiosName 'TAHANI445307276' `
+                -InstallDns -NoRebootOnCompletion -Force -SafeModeAdministratorPassword $dsrm | Out-Null
+            Write-Host 'forest install returned'
+        } catch { Write-Host "forest install error: $($_.Exception.Message)" }
+        foreach ($svc in 'NTDS','DNS','Netlogon') {
+            try { Set-Service $svc -StartupType Automatic; Start-Service $svc -ErrorAction Stop; Write-Host "started $svc" }
+            catch { Write-Host "svc $svc failed: $($_.Exception.Message)" }
+        }
+        Start-Sleep 20
+        $adok = $false
+        try { Get-ADDomain | Out-Null; $adok = $true; Write-Host 'AD REACHABLE' } catch { Write-Host "AD NOT reachable: $($_.Exception.Message)" }
+        Shot 'ps-command' 'dom_0' "Get-Service NTDS,DNS,Netlogon | Format-Table Name,Status -AutoSize; try { Get-ADDomain | Format-List Name,DNSRoot,NetBIOSName } catch { Write-Host \"AD NOT REACHABLE: \" + `$_.Exception.Message }" '12'
+        if ($adok) {
+            $dn = 'DC=Tahani445307276,DC=test'
+            try {
+                New-ADOrganizationalUnit -Name 'Tahani_445307276_OU' -Path $dn -ProtectedFromAccidentalDeletion $false
+                foreach ($u in @('Sara_445307276','Mustafa_445307276','Omar_445307276','Arwa_445307276')) {
+                    New-ADUser -Name $u -SamAccountName $u -Path "OU=Tahani_445307276_OU,$dn" -AccountPassword $dsrm -Enabled $true
+                }
+                New-ADGroup -Name '_GroupB' -SamAccountName '_GroupB' -GroupScope Global -GroupCategory Security -Path "OU=Tahani_445307276_OU,$dn"
+                Add-ADGroupMember -Identity '_GroupB' -Members 'Mustafa_445307276','Omar_445307276'
+                Write-Host 'AD objects created'
+            } catch { Write-Host "AD objects error: $($_.Exception.Message)" }
+            try {
+                New-GPO -Name '_GPO' | Out-Null
+                New-GPLink -Name '_GPO' -Target "OU=Tahani_445307276_OU,$dn" | Out-Null
+                Write-Host 'GPO created and linked'
+            } catch { Write-Host "GPO error: $($_.Exception.Message)" }
+            try {
+                Add-DhcpServerv4Scope -Name 'Tahani445307276_Scope' -StartRange 10.0.0.100 -EndRange 10.0.0.200 -SubnetMask 255.255.255.0 -State Active
+                Add-DhcpServerInDC -DnsName 'DC.Tahani445307276.test' -IPAddress 10.0.0.1
+                Set-Service DHCPServer -StartupType Automatic; Start-Service DHCPServer
+                Write-Host 'DHCP scope created and authorized'
+            } catch { Write-Host "DHCP error: $($_.Exception.Message)" }
+            Shot 'servermanager' 'dom_1'
+            Shot 'aduc-ou'       'dom_2' 'Tahani445307276'
+            Shot 'dhcp'          'dom_3' 'DC.Tahani445307276.test'
+            Shot 'gpmc'          'dom_4' 'Tahani445307276.test' 'Tahani_445307276_OU'
+        }
+    }
     default { throw "host lab $Lab is not defined" }
 }
 Get-ChildItem C:\lab\shots | ForEach-Object { Write-Host "$($_.Name) $($_.Length)" }

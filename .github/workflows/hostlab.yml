@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       lab:
-        description: lab number (8 or 10)
+        description: lab number (0 = domain on the host, 8, 10)
         required: true
         default: '10'
 jobs:
