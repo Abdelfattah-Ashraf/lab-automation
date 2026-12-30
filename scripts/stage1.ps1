@@ -103,16 +103,22 @@ Log 'DC started, waiting for the guest to answer PowerShell Direct'
 # ---------- 4. wait for the guest ----------
 $cred = New-Object System.Management.Automation.PSCredential('Administrator', (ConvertTo-SecureString $adminPwd -AsPlainText -Force))
 $ok = $false
-for ($i = 0; $i -lt 90; $i++) {
-    Start-Sleep 20
+$deadline = (Get-Date).AddMinutes(22)
+while ((Get-Date) -lt $deadline) {
+    try { $hb = (Get-VMIntegrationService -VMName DC -Name Heartbeat).PrimaryStatusDescription } catch { $hb = 'n/a' }
+    Write-Host "$((Get-Date).ToString('HH:mm:ss')) vm=$((Get-VM DC).State) heartbeat=$hb"
     try {
         $sess = New-PSSession -VMName DC -Credential $cred -ErrorAction Stop
         $ok = $true
-        Log "guest reachable after $($i * 20) seconds"
+        Log "guest reachable at $((Get-Date).ToString('HH:mm:ss'))"
         break
-    } catch { }
+    } catch { Start-Sleep 20 }
 }
-if (-not $ok) { throw 'guest never became reachable' }
+if (-not $ok) {
+    $v = Get-VM DC
+    Log "FAILED: vm state=$($v.State) uptime=$($v.Uptime)"
+    throw 'guest never became reachable'
+}
 Invoke-Command -Session $sess -ScriptBlock {
               $d = Get-Disk | Where-Object { $_.PartitionStyle -eq 'RAW' } | Select-Object -First 1
               if ($d) {
