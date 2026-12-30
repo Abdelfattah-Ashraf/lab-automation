@@ -15,10 +15,18 @@ function Shot([string]$scenario, [string]$name, [string]$a1 = '', [int]$wait = 4
 
 switch ($Lab) {
     10 {
+        # a real disk workload so the monitors show activity while they are photographed
+        New-Item -ItemType Directory -Force -Path 'C:\Lab10_Source','C:\Lab10_Destination' | Out-Null
+        $f = 'C:\Lab10_Source\testdata.bin'
+        if (-not (Test-Path $f)) { $fs = [System.IO.File]::Create($f); $fs.SetLength(600MB); $fs.Close() }
+        $job = Start-Job { while ($true) { Copy-Item 'C:\Lab10_Source\testdata.bin' 'C:\Lab10_Destination\copy.bin' -Force } }
+        Start-Sleep 3
         Shot 'taskmgr'  'lab10_1'
         Shot 'resmon'   'lab10_2'
         Shot 'perfmon'  'lab10_3'
         Shot 'eventvwr' 'lab10_4'
+        Stop-Job $job -ErrorAction SilentlyContinue
+        Remove-Job $job -Force -ErrorAction SilentlyContinue
     }
     8 {
         Install-WindowsFeature -Name Windows-Server-Backup -IncludeManagementTools | Out-Null
