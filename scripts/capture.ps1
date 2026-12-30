@@ -73,6 +73,17 @@ function Open-Console([string]$exe, [string]$titlePart, [int]$wait = 60) {
 }
 
 
+
+function Open-FolderProperties([string]$path) {
+    $shell = New-Object -ComObject Shell.Application
+    $parent = Split-Path $path -Parent
+    $leaf = Split-Path $path -Leaf
+    $folder = $shell.Namespace($parent)
+    $item = $folder.ParseName($leaf)
+    $item.InvokeVerb('properties')
+    Start-Sleep 4
+}
+
 function Invoke-Button($el) {
     $pat = $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
     $pat.Invoke()
@@ -247,6 +258,50 @@ switch ($Scenario) {
         $p = Wait-Window 'Windows PowerShell' 60
         Focus-Window $p
         Start-Sleep 10
+        Save-Screen $Out
+    }
+
+    # ---------------- folder property dialogs ----------------
+    'share-advanced' {
+        Open-FolderProperties $Arg1
+        Select-Tab 'Sharing' | Out-Null
+        $b = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Advanced Sharing...' 'Button'
+        if ($b) { Invoke-Button $b; Start-Sleep 3 }
+        Save-Screen $Out
+    }
+    'share-permissions' {
+        Open-FolderProperties $Arg1
+        Select-Tab 'Sharing' | Out-Null
+        $b = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Advanced Sharing...' 'Button'
+        if ($b) { Invoke-Button $b; Start-Sleep 3 }
+        $p = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Permissions' 'Button'
+        if ($p) { Invoke-Button $p; Start-Sleep 3 }
+        Save-Screen $Out
+    }
+    'ntfs-advanced' {
+        Open-FolderProperties $Arg1
+        Select-Tab 'Security' | Out-Null
+        $b = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Advanced' 'Button'
+        if ($b) { Invoke-Button $b; Start-Sleep 4 }
+        Save-Screen $Out
+    }
+    'dhcp-options' {
+        $p = Open-Console 'dhcpmgmt.msc' 'DHCP' 120
+        Expand-Node ([System.Windows.Automation.AutomationElement]::RootElement) $Arg1 | Out-Null
+        Start-Sleep 1
+        $sc = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Scope Options' 'TreeItem'
+        if ($sc) { try { $sc.SetFocus() } catch { }; Start-Sleep 2 }
+        Save-Screen $Out
+    }
+    'backup-once' {
+        $p = Open-Console 'C:\Windows\system32\wbadmin.msc' 'Windows Server Backup' 120
+        $b = Find-Element ([System.Windows.Automation.AutomationElement]::RootElement) 'Backup Once...' 'Button'
+        if ($b) { Invoke-Button $b; Start-Sleep 4 }
+        Save-Screen $Out
+    }
+    'notepad-report' {
+        Start-Process notepad.exe 'C:\Information_Systems_Department\Reports\Monthly_Report.txt' | Out-Null
+        Start-Sleep 5
         Save-Screen $Out
     }
     default { throw "unknown scenario $Scenario" }
