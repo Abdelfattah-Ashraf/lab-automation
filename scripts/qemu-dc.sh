@@ -58,25 +58,24 @@ qemu-system-x86_64 -accel tcg,thread=multi -m 4096 -smp 4 -cpu max \
 sleep 5
 PID=$(cat /tmp/qemu.pid)
 
+click() { echo "mouse_move $1 $2" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 0.3; echo "mouse_button 1" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 0.2; echo "mouse_button 0" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 0.4; }
 for i in $(seq 1 5); do sleep 60; shot "boot_$i"; done
-# OOBE page 1: administrator password (typed twice), then Finish
-key tab
+# OOBE password page: click each field, type, click Finish (screen is always 1024x768)
+click 375 306
 type_str "$PW"
-key tab
+click 375 355
 type_str "$PW"
 sleep 1
-key tab
-key ret
-sleep 40
-shot "oobe_pw_done"
-# walk the remaining OOBE pages (region, keyboard, license) with Next/Enter
-for i in $(seq 1 12); do
+shot "pw_filled"
+click 900 669
+sleep 45
+shot "pw_done"
+for i in $(seq 1 10); do
   shot "oobe_$i"
-  key ret
-  sleep 25
+  click 900 669
+  sleep 22
 done
 shot "desktop_check"
-# run the provisioning script explicitly
 key meta_l-r
 sleep 4
 type_str 'powershell -ExecutionPolicy Bypass -File C:\guest-dc.ps1 -Stage 1'
@@ -84,7 +83,7 @@ sleep 1
 key ret
 sleep 30
 shot "stage1_start"
-for i in $(seq 1 22); do sleep 60; shot "s1_$i"; done
-for i in $(seq 1 25); do sleep 60; shot "s2_$i"; done
+for i in $(seq 1 22); do sleep 60; shot "s1_$i"; if [ $((i % 5)) -eq 0 ]; then key spc; fi; done
+for i in $(seq 1 25); do sleep 60; shot "s2_$i"; if [ $((i % 5)) -eq 0 ]; then key spc; fi; done
 kill $PID 2>/dev/null || true
 ls -l /tmp/shots | tail -5
