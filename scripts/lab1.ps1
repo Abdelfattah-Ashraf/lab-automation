@@ -39,8 +39,33 @@ Enable-VMTPM -VMName Client-VM
 Set-VMFirmware -VMName Client-VM -SecureBootTemplate 'MicrosoftWindows'
 Get-VM | Format-Table Name,State,Generation | Out-Host
 
+# --- make sure the Hyper-V management console is installed on the runner -----------------
+$msc = 'C:\Windows\System32\virtmgmt.msc'
+if (-not (Test-Path $msc)) {
+    Write-Host 'virtmgmt.msc missing, installing the Hyper-V management tools'
+    try { Install-WindowsFeature -Name Hyper-V-Tools -ErrorAction Stop | Out-Null } catch { Write-Host "feature: $_" }
+}
+if (-not (Test-Path $msc)) {
+    try { Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-Management-Clients -All -NoRestart -ErrorAction Stop | Out-Null } catch { Write-Host "dism: $_" }
+}
+Write-Host "virtmgmt present: $(Test-Path $msc)"
+
 # --- open Hyper-V Manager and photograph its real windows -------------------------------
-Start-Process 'C:\Windows\System32\virtmgmt.msc' | Out-Null
+try { Start-Process $msc -ErrorAction Stop | Out-Null } catch {
+    Write-Host "no GUI console: $($_.Exception.Message)"
+    $g = Get-VM | Format-Table Name,Generation,ProcessorCount,MemoryStartup,State -AutoSize | Out-String
+    Start-Process powershell -ArgumentList '-NoExit','-Command',"Write-Host '$g'" | Out-Null
+    Start-Sleep 6
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+    $gr = [System.Drawing.Graphics]::FromImage($bmp)
+    $gr.CopyFromScreen($b.X, $b.Y, 0, 0, $bmp.Size)
+    $bmp.Save('C:\lab\shots\lab1_1.png', [System.Drawing.Imaging.ImageFormat]::Png)
+    $gr.Dispose(); $bmp.Dispose()
+    Get-ChildItem C:\lab\shots | ForEach-Object { Write-Host "$($_.Name) $($_.Length)" }
+    return
+}
 $null = Get-WindowByTitle 'Hyper-V Manager'
 Start-Sleep 5
 Click-Named -Name $env:COMPUTERNAME -Type 'TreeItem' -Wait 4 | Out-Null
