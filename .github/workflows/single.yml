@@ -1,0 +1,38 @@
+name: single
+on:
+  workflow_dispatch:
+    inputs:
+      lab:
+        description: lab number
+        required: true
+        default: '10'
+jobs:
+  single:
+    runs-on: windows-2022
+    timeout-minutes: 220
+    env:
+      LAB_DOMAIN: tahani445307276.test
+      LAB_NETBIOS: TAHANI445307276
+    steps:
+      - uses: actions/checkout@v4
+      - name: stage helper scripts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force C:\lab | Out-Null
+          Copy-Item scripts\* C:\lab\ -Force
+      - name: stage1 - DC guest
+        shell: pwsh
+        run: ./scripts/stage1.ps1
+      - name: stage2 - PC1 guest and domain join
+        shell: pwsh
+        if: contains(fromJSON('["2","3","5","6","7","9"]'), inputs.lab)
+        run: ./scripts/stage2-pc1.ps1
+      - name: lab
+        shell: pwsh
+        run: ./scripts/run-lab.ps1 -Lab ${{ inputs.lab }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-${{ inputs.lab }}
+          path: C:\lab\shots\*
+          if-no-files-found: warn
