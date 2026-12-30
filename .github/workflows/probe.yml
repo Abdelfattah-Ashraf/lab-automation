@@ -3,37 +3,29 @@ on:
   push:
   workflow_dispatch:
 jobs:
-  probe:
-    runs-on: windows-latest
+  vmboot:
+    runs-on: windows-2022
     steps:
-      - name: diagnostics
+      - name: nested vm boot test
         shell: pwsh
         run: |
-          $o = New-Object System.Collections.ArrayList
-          [void]$o.Add("OS: " + (Get-CimInstance Win32_OperatingSystem).Caption)
-          [void]$o.Add("CS: " + ((Get-CimInstance Win32_ComputerSystem) | ForEach-Object { "$($_.Manufacturer) $($_.Model) cpu=$($_.NumberOfLogicalProcessors) ramGB=" + [math]::Round($_.TotalPhysicalMemory/1GB,1) }))
-          [void]$o.Add("HyperV-All: " + (Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All).State)
-          [void]$o.Add("HyperV-Hypervisor: " + (Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-Hypervisor).State)
-          [void]$o.Add("vmms service: " + (Get-Service vmms -ErrorAction SilentlyContinue).Status)
-          [void]$o.Add("systeminfo hyperv: " + ((systeminfo | Select-String 'Hyper-V') -join ' '))
-          [void]$o.Add("quser: " + ((quser 2>&1) -join ' '))
-          Add-Type -AssemblyName System.Windows.Forms
-          [void]$o.Add("VirtualScreen: " + [System.Windows.Forms.SystemInformation]::VirtualScreen)
-          Add-Type -AssemblyName System.Drawing
-          $b = New-Object System.Drawing.Bitmap 800,600
-          $g = [System.Drawing.Graphics]::FromImage($b)
-          try { $g.CopyFromScreen(0,0,0,0,$b.Size); [void]$o.Add("capture: ok") } catch { [void]$o.Add("capture FAILED: " + $_.Exception.Message) }
-          $p = Join-Path $env:RUNNER_TEMP "shot.png"
-          $b.Save($p)
-          [void]$o.Add("png bytes: " + (Get-Item $p).Length)
-          $sum=0; for($x=0;$x -lt 800;$x+=40){ for($y=0;$y -lt 600;$y+=40){ $px=$b.GetPixel($x,$y); $sum += $px.R+$px.G+$px.B } }
-          [void]$o.Add("pixel sum: $sum")
-          try { $r = Enable-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All -All -NoRestart -ErrorAction Stop; [void]$o.Add("enable: restartNeeded=" + $r.RestartNeeded) } catch { [void]$o.Add("enable FAILED: " + $_.Exception.Message) }
-          [void]$o.Add("HyperV-All after: " + (Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All).State)
-          try { [void]$o.Add("VMHost: " + ((Get-VMHost).Name -join ',')) } catch { [void]$o.Add("Get-VMHost failed") }
+          $o = @()
+          $o += "Host: " + (Get-CimInstance Win32_OperatingSystem).Caption
+          $o += "vmms: " + (Get-Service vmms).Status
+          try { $o += "VMHost: " + (Get-VMHost).Name } catch { $o += "Get-VMHost failed" }
+          $sw = Get-VMSwitch -Name LabNet -ErrorAction SilentlyContinue
+          if (-not $sw) { $sw = New-VMSwitch -Name LabNet -SwitchType Internal }
+          $o += "Switch: " + $sw.Name + " " + $sw.SwitchType
+          Get-VM -Name TestVM -ErrorAction SilentlyContinue | Stop-VM -TurnOff -Force -ErrorAction SilentlyContinue
+          Get-VM -Name TestVM -ErrorAction SilentlyContinue | Remove-VM -Force -ErrorAction SilentlyContinue
+          New-VM -Name TestVM -MemoryStartupBytes 2GB -SwitchName LabNet -Generation 2 | Out-Null
+          Set-VMProcessor -VMName TestVM -Count 2
+          Start-VM -Name TestVM
+          Start-Sleep 30
+          $vm = Get-VM -Name TestVM
+          $o += "State: " + $vm.State
+          $o += "Uptime: " + $vm.Uptime
+          $o += "CPU: " + (Get-VMProcessor -VMName TestVM).Count
+          $o += "NestedExt: " + ((Get-VMProcessor -VMName TestVM).ExposeVirtualizationExtensions)
+          Stop-VM -Name TestVM -TurnOff -Force
           $o -join "`n" | Out-File -Encoding utf8 -Append $env:GITHUB_STEP_SUMMARY
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: probe-shot
-          path: ${{ runner.temp }}/shot.png
