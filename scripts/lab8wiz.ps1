@@ -80,60 +80,45 @@ Start-Sleep 10
 Front 'Windows Server Backup' | Out-Null
 Start-Sleep 3
 Shot 'w00_console' 'Windows Server Backup'
-L '--- diagnose UIA tree ---'
-$walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
-function Dump($el, $depth) {
-    if ($depth -gt 4 -or -not $el) { return }
-    $kids = $el.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)
-    foreach ($k in $kids) {
-        try { L ("uia " + ('  ' * $depth) + $k.Current.ControlType.ProgrammaticName + " | " + $k.Current.ClassName + " | " + $k.Current.Name) } catch {}
-        Dump $k ($depth + 1)
-    }
+L '--- mouse driver ---'
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public class M {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, uint d, int e);
+  public static void Click(int x, int y) { SetCursorPos(x, y); System.Threading.Thread.Sleep(300); mouse_event(0x0002,0,0,0,0); System.Threading.Thread.Sleep(120); mouse_event(0x0004,0,0,0,0); }
 }
-$wsb = $null
-foreach ($w in $root.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) {
-    try { if ($w.Current.Name -like '*Windows Server Backup*') { $wsb = $w } } catch {}
-}
-L ("wsb window found: " + [bool]$wsb)
-if ($wsb) { Dump $wsb 0 }
+"@ -ErrorAction SilentlyContinue
+function RectOf($proc) { if (-not $proc) { return $null }; return [W]::Get($proc.MainWindowHandle) }
+function HasWizard([string]$t) { return [bool](Get-Process | Where-Object { $_.MainWindowTitle -like "*$t*" }) }
 function Titles { L ("windows: " + ((Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle }) -join ' || ')) }
-Titles
-L '--- try 1: uia element whose name contains Backup Once ---'
-$hit = $null
-if ($wsb) {
-    foreach ($e in $wsb.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
-        try { if ($e.Current.Name -like 'Backup Once*') { $hit = $e; break } } catch {}
-    }
+$wp = Front 'Windows Server Backup'
+Start-Sleep 4
+$r = RectOf $wp
+L ("wsb rect: " + ($r -join ','))
+$W = $r[2] - $r[0]; $H = $r[3] - $r[1]
+$x = $r[2] - 95
+L ("pane x=$x")
+$found = -1
+foreach ($dy in 120,140,160,180,200,220,240,260,280,300,320,340) {
+    $y = $r[1] + $dy
+    [M]::Click($x, $y)
+    Start-Sleep 3
+    if (HasWizard 'Backup Once') { $found = $dy; break }
+    Shot ("m_" + $dy) ''
 }
-L ("contains-hit: " + [bool]$hit + " type=" + $(if ($hit) { $hit.Current.ControlType.ProgrammaticName } else { '' }))
-if ($hit) {
-    try { $hit.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() } catch { try { $hit.SetFocus(); Press '{ENTER}' 6 } catch { L 'invoke/enter failed' } }
-    Start-Sleep 8
-}
-Titles
+L ("backup once row dy=" + $found)
 Shot 'w03_wizardopen' 'Backup Once'
-if (-not (Get-Process | Where-Object { $_.MainWindowTitle -like '*Backup Once*' })) {
-    L '--- try 2: keyboard Actions menu ---'
-    Front 'Windows Server Backup' | Out-Null
-    Start-Sleep 2
-    Press '%a' 2
-    Shot 'w01_actionsmenu' ''
-    Titles
-    foreach ($k in @('{DOWN}','{DOWN}','{DOWN}','{DOWN}')) { Press $k 1; Shot ('w02_menu' + ($k -replace '[^A-Z]','')) '' }
-    Press '{ENTER}' 8
-    Titles
+if (-not (HasWizard 'Backup Once')) {
+    L '--- pane click then retry from top ---'
+    [M]::Click($x, $r[1] + 100); Start-Sleep 2
+    foreach ($dy in 130,150,170,190,210,230,250,270,290,310,330,350,370,390) {
+        [M]::Click($x, ($r[1] + $dy)); Start-Sleep 3
+        if (HasWizard 'Backup Once') { $found = $dy; break }
+    }
+    L ("retry row dy=" + $found)
     Shot 'w04_wizardopen2' 'Backup Once'
-}
-if (-not (Get-Process | Where-Object { $_.MainWindowTitle -like '*Backup Once*' })) {
-    L '--- try 3: focus actions pane with Tab then arrows ---'
-    Front 'Windows Server Backup' | Out-Null
-    Start-Sleep 1
-    foreach ($i in 1..6) { Press '{TAB}' 1 }
-    Shot 'w04b_tabbed' 'Windows Server Backup'
-    Press '{DOWN}' 1; Press '{DOWN}' 1
-    Press '{ENTER}' 8
-    Titles
-    Shot 'w04c_entered' 'Backup Once'
 }
 Front 'Backup Once' | Out-Null
 Start-Sleep 2
@@ -179,19 +164,19 @@ Shot 'w18_progress2' 'Backup Once'
 Start-Sleep 60
 Shot 'w19_done' 'Backup Once'
 L '--- recovery wizard ---'
-Front 'Windows Server Backup' | Out-Null
-Start-Sleep 3
-$rb = Find-El 'Recover...' 'Hyperlink'
-if (-not $rb) { $rb = Find-El 'Recover...' $null }
-L ("uia recover: " + [bool]$rb)
-if ($rb) { try { $rb.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep 8 } catch { L 'recover invoke failed' } }
-if (-not (Get-Process | Where-Object { $_.MainWindowTitle -like '*Recovery*' })) {
-    Front 'Windows Server Backup' | Out-Null
-    Press '%a' 2
-    Press '{DOWN}' 1; Press '{DOWN}' 1; Press '{DOWN}' 1
-    Shot 'w20_rmenu' ''
-    Press '{ENTER}' 8
+$wp = Front 'Windows Server Backup'
+Start-Sleep 4
+$r = RectOf $wp
+$x = $r[2] - 95
+$rf = -1
+foreach ($dy in (($found + 22), ($found + 44), ($found + 66), ($found + 88), ($found + 110), 120, 140, 160, 180, 200, 220, 240, 260, 280, 300, 320, 340)) {
+    if ($dy -lt 100) { continue }
+    [M]::Click($x, ($r[1] + $dy)); Start-Sleep 3
+    if (HasWizard 'Recovery') { $rf = $dy; break }
+    Shot ("rm_" + $dy) ''
 }
+L ("recover row dy=" + $rf)
+Shot 'w21_rpage1' 'Recovery Wizard'
 Front 'Recovery Wizard' | Out-Null
 Start-Sleep 2
 Shot 'w21_rpage1' 'Recovery Wizard'
