@@ -5,9 +5,9 @@ $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force -Path 'C:\lab\shots' | Out-Null
 
 function Shot([string]$scenario, [string]$name, [string]$a1 = '', [int]$wait = 40) {
-    $args = "-Scenario $scenario -Out `"C:\lab\shots\$name.png`""
-    if ($a1) { $args += " -Arg1 `"$a1`"" }
-    Start-Process powershell -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\lab\capture.ps1',($args -replace '^-','') -Wait -WindowStyle Hidden | Out-Null
+    $al = @('-ExecutionPolicy','Bypass','-File','C:\lab\capture.ps1','-Scenario',$scenario,'-Out',"C:\lab\shots\$name.png")
+    if ($a1) { $al += @('-Arg1', $a1) }
+    Start-Process powershell -ArgumentList $al -Wait -WindowStyle Hidden | Out-Null
     if (Test-Path "C:\lab\shots\$name.png") { Write-Host "shot $name $((Get-Item "C:\lab\shots\$name.png").Length)" }
     else { Write-Host "shot $name MISSING" }
 }
