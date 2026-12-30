@@ -703,6 +703,22 @@ switch ($Scenario) {
         Start-Sleep $wait
         Save-WindowProc $Out (Get-Process -Id $proc.Id -ErrorAction SilentlyContinue)
     }
+
+    'explorer-crop' {
+        $proc = Start-Process explorer.exe -ArgumentList $Arg1 -PassThru
+        Start-Sleep 8
+        # explorer hands the window to an existing process; find it by the path in the title
+        $p = Get-Process | Where-Object { $_.MainWindowTitle -like '*Reports*' } | Select-Object -First 1
+        if (-not $p) { $p = Get-Process explorer | Where-Object { $_.MainWindowTitle } | Select-Object -First 1 }
+        if ($p) { Focus-Window $p; Start-Sleep 3; Save-WindowProc $Out $p } else { throw 'no explorer window' }
+    }
+    'notepad-crop' {
+        $proc = Start-Process notepad.exe -ArgumentList 'C:\Information_Systems_Department\Reports\Monthly_Report.txt' -PassThru
+        Start-Sleep 8
+        Focus-Window $proc
+        Start-Sleep 4
+        Save-WindowProc $Out $proc
+    }
     'explorer-path' {
         Start-Process explorer.exe $Arg1 | Out-Null
         Start-Sleep 6

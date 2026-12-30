@@ -208,6 +208,37 @@ switch ($Lab) {
         Shot 'ps-crop' 'lab8_6' $rec '45'
         Shot 'notepad-report2' 'lab8_7'
     }
+
+    22 {
+        Install-WindowsFeature -Name Windows-Server-Backup -IncludeManagementTools | Out-Null
+        New-Item -ItemType Directory -Force -Path 'C:\Information_Systems_Department\Students','C:\Information_Systems_Department\Courses','C:\Information_Systems_Department\Reports' | Out-Null
+        Set-Content 'C:\Information_Systems_Department\Reports\Monthly_Report.txt' 'Monthly report - lab test file.'
+        Set-Content 'C:\Information_Systems_Department\Students\students.txt' 'Student list - lab test file.'
+        Set-Content 'C:\Information_Systems_Department\Courses\courses.txt' 'Course list - lab test file.'
+        $vhd = 'C:\lab\backupdisk.vhdx'
+        if (-not (Test-Path $vhd)) { New-VHD -Path $vhd -SizeBytes 40GB -Dynamic | Out-Null }
+        if (-not (Get-Volume -DriveLetter B -ErrorAction SilentlyContinue)) {
+            $d = Mount-VHD -Path $vhd -Passthru | Get-Disk
+            if ($d.PartitionStyle -eq 'RAW') {
+                Initialize-Disk -Number $d.Number -PartitionStyle GPT
+                $pt = New-Partition -DiskNumber $d.Number -UseMaximumSize -DriveLetter B
+                Format-Volume -Partition $pt -FileSystem NTFS -NewFileSystemLabel 'BackupDisk' -Confirm:$false | Out-Null
+            }
+        }
+        Shot 'ps-crop' 'lab8_1' "Get-WindowsFeature Windows-Server-Backup | Format-Table Name,InstallState -AutoSize" '14'
+        wbadmin start backup -backupTarget:B: -include:C:\Information_Systems_Department -quiet | Out-Null
+        Start-Sleep 5
+        Shot 'cmd-crop' 'lab8_2' 'wbadmin get versions -backupTarget:B:' '12'
+        Shot 'wbconsole2' 'lab8_3'
+        Remove-Item 'C:\Information_Systems_Department\Reports\Monthly_Report.txt' -Force
+        Shot 'explorer-crop' 'lab8_5' 'C:\Information_Systems_Department\Reports'
+        $rec = "$v = ((wbadmin get versions -backupTarget:B: | Select-String 'Version identifier') -replace '.*Version identifier:\s*','').Trim(); " +
+               "Write-Host ('Recovering version ' + $v); " +
+               "wbadmin start recovery -version:$v -itemType:File -items:'C:\Information_Systems_Department\Reports\Monthly_Report.txt' -recoveryTarget:'C:\Information_Systems_Department\Reports' -quiet; " +
+               "Get-ChildItem 'C:\Information_Systems_Department\Reports' | Format-Table Name,Length"
+        Shot 'ps-crop' 'lab8_6' $rec '50'
+        Shot 'notepad-crop' 'lab8_7'
+    }
     default { throw "host lab $Lab is not defined" }
 }
 Get-ChildItem C:\lab\shots | ForEach-Object { Write-Host "$($_.Name) $($_.Length)" }
