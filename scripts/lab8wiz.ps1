@@ -62,6 +62,22 @@ function Front([string]$t) {
     if ($p) { [W]::ShowWindow($p.MainWindowHandle, 3) | Out-Null; [W]::SetForegroundWindow($p.MainWindowHandle) | Out-Null; Start-Sleep 1 }
     return $p
 }
+
+function ClickEl($el) {
+    if (-not $el) { return $false }
+    try {
+        $b = $el.Current.BoundingRectangle
+        $cx = [int]($b.X + $b.Width/2); $cy = [int]($b.Y + $b.Height/2)
+        [M]::Click($cx, $cy); return $true
+    } catch { return $false }
+}
+function Find-Contains([string]$frag) {
+    $out = $null
+    foreach ($e in $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+        try { if ($e.Current.Name -like "*$frag*" -and $e.Current.Name.Length -lt 60) { $out = $e; break } } catch {}
+    }
+    return $out
+}
 function HasW([string]$t) { return [bool](Get-Process | Where-Object { $_.MainWindowTitle -like "*$t*" }) }
 function Titles { L ("windows: " + ((Get-Process | Where-Object { $_.MainWindowTitle } | ForEach-Object { $_.MainWindowTitle }) -join ' || ')) }
 
@@ -99,19 +115,20 @@ $r = [W]::Get($wp.MainWindowHandle)
 L ("wsb rect: " + ($r -join ','))
 Shot 'w00_console' 'Windows Server Backup'
 L '--- select Local Backup node ---'
-$node = Find-El 'Local Backup' 'TreeItem'
-L ("local backup node: " + [bool]$node)
-if ($node) { try { $node.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep 4 } catch { L 'select failed'; [M]::Click(($r[0]+70), ($r[1]+111)); Start-Sleep 4 } }
-Shot 'w01_localbackup' 'Windows Server Backup'
-Titles
-$x = $r[2] - 90
-$found = -1
-foreach ($dy in 110,130,150,170,190,210,230,250,270,290,310,330,350) {
-    [M]::Click($x, ($r[1] + $dy)); Start-Sleep 3
-    if (HasW 'Backup Once') { $found = $dy; break }
-    Shot ("m_$dy") 'Windows Server Backup'
+$node = Find-Contains 'Local Backup'
+L ("local backup element: " + [bool]$node)
+if ($node) { $null = ClickEl $node; Start-Sleep 4 } else {
+    foreach ($yy in 88,94,100,106,112,118) { [M]::Click(($r[0]+70), ($r[1]+$yy)); Start-Sleep 2; if (Find-Contains 'Backup Once') { break } }
 }
-L ("backup once row dy=$found")
+Shot 'w01_localbackup' 'Windows Server Backup'
+$bo = Find-Contains 'Backup Once'
+L ("backup once element: " + [bool]$bo + " type=" + $(if ($bo) { $bo.Current.ControlType.ProgrammaticName } else { '' }))
+if (-not $bo) {
+    foreach ($yy in 88,94,100,106,112,118) { [M]::Click(($r[0]+70), ($r[1]+$yy)); Start-Sleep 2; $bo = Find-Contains 'Backup Once'; if ($bo) { break } }
+    L ("backup once element after retry: " + [bool]$bo)
+}
+if ($bo) { $null = ClickEl $bo; Start-Sleep 8 }
+Titles
 Shot 'w02_wizardopen' 'Backup Once'
 Titles
 if (HasW 'Backup Once') {
@@ -152,20 +169,11 @@ if (HasW 'Backup Once') {
     Press '{ESC}' 3
 }
 L '--- recovery wizard ---'
-$wp = Front 'Windows Server Backup'
+$null = Front 'Windows Server Backup'
 Start-Sleep 4
-$r = [W]::Get($wp.MainWindowHandle)
-$x = $r[2] - 90
-$rf = -1
-$cands = @()
-if ($found -gt 0) { $cands += ($found + 22), ($found + 44), ($found + 66) }
-$cands += 110,130,150,170,190,210,230,250,270,290,310,330,350
-foreach ($dy in $cands) {
-    [M]::Click($x, ($r[1] + $dy)); Start-Sleep 3
-    if (HasW 'Recovery') { $rf = $dy; break }
-    Shot ("rm_$dy") 'Windows Server Backup'
-}
-L ("recover row dy=$rf")
+$rc = Find-Contains 'Recover'
+L ("recover element: " + [bool]$rc + " type=" + $(if ($rc) { $rc.Current.ControlType.ProgrammaticName } else { '' }))
+if ($rc) { $null = ClickEl $rc; Start-Sleep 8 }
 Titles
 Shot 'w18_rpage1' 'Recovery Wizard'
 if (HasW 'Recovery') {
