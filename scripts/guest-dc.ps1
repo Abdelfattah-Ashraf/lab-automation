@@ -52,6 +52,8 @@ if ($Stage -eq '1') {
         Log 'forest install returned'
     } catch { Log ("forest: " + $_.Exception.Message) }
     Set-Content -Path 'C:\stage1.done' -Value 'done'
+    Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\lab.bat" -Force -ErrorAction SilentlyContinue
+    Log 'removed the startup batch'
     Start-Sleep 5
     Restart-Computer -Force
     return

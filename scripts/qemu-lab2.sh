@@ -61,7 +61,7 @@ inject() { # $1 qcow2  $2 startup command  $3 unattend file  $4 showcase script
   sudo cp "$GITHUB_WORKSPACE/scripts/$3" /mnt/w/Windows/Panther/unattend.xml
   local SU="/mnt/w/ProgramData/Microsoft/Windows/Start Menu/Programs/Startup"
   sudo mkdir -p "$SU"
-  printf '@echo off\r\ndel "%%~f0"\r\n%s\r\n' "$2" | sudo tee "$SU/lab.bat" >/dev/null
+  printf '@echo off\r\n%s\r\n' "$2" | sudo tee "$SU/lab.bat" >/dev/null
   printf '@echo off\r\nif exist C:\\showcase.done goto :eof\r\npowershell -ExecutionPolicy Bypass -File C:\\%s\r\n' "$4" | sudo tee "$SU/show.bat" >/dev/null
   sudo ls -l /mnt/w/*.ps1 /mnt/w/unattend.xml /mnt/w/Windows/Panther/unattend.xml "$SU"
   sudo umount /mnt/w || true

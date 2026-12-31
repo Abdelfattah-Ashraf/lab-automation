@@ -31,7 +31,7 @@ function Open-Win([string]$exe, [string]$title, [int]$wait = 120) {
 }
 
 L 'showcase start'
-for ($w = 0; $w -lt 150; $w++) {
+for ($w = 0; $w -lt 75; $w++) {
     $ok = $false
     try { Get-ADDomain -ErrorAction Stop | Out-Null; $ok = $true } catch {}
     if ($ok) {
@@ -153,3 +153,4 @@ L 'showcase done'
 Start-Process 'notepad.exe' 'C:\showcase.log' | Out-Null
 Hold 90 'showcase log on screen'
 Set-Content -Path 'C:\showcase.done' -Value 'done'
+Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\show.bat" -Force -ErrorAction SilentlyContinue
