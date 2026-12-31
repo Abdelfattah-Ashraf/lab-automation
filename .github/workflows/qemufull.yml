@@ -1,0 +1,23 @@
+name: qemufull
+on:
+  workflow_dispatch:
+jobs:
+  qemufull:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: DC and PC1 guests, domain, then console and in-guest capture
+        run: bash scripts/qemu-full.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-console
+          path: /tmp/shots/*
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-guest
+          path: /tmp/guest/**
+          if-no-files-found: warn
