@@ -27,7 +27,18 @@ if ($Stage -eq '2') {
         if (Test-NetConnection -ComputerName 10.0.0.1 -Port 389 -InformationLevel Quiet -WarningAction SilentlyContinue) { Log 'dc ldap reachable'; break }
         Log 'waiting for dc'; Start-Sleep 30
     }
-    Set-DnsClientServerAddress -InterfaceAlias (Get-NetAdapter -Physical | Select-Object -First 1).Name -ServerAddresses 10.0.0.1 -ErrorAction SilentlyContinue
+    try { Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled False; Log 'firewall off' } catch {}
+    try { Set-NetConnectionProfile -NetworkCategory Private -ErrorAction SilentlyContinue } catch {}
+    $an = (Get-NetAdapter -Physical | Select-Object -First 1).Name
+    Set-DnsClientServerAddress -InterfaceAlias $an -ServerAddresses 10.0.0.1 -ErrorAction SilentlyContinue
+    for ($j = 0; $j -lt 6; $j++) {
+        ipconfig /renew | Out-Null
+        $ip = (Get-NetIPAddress -InterfaceAlias $an -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '169.254*' } | Select-Object -First 1).IPAddress
+        Log ("lease " + $ip)
+        if ($ip) { break }
+        Start-Sleep 20
+    }
+    try { Log ('dns ' + (Resolve-DnsName Tahani445307276.test -ErrorAction Stop | Select-Object -First 1).Name) } catch { Log 'dns lookup failed' }
     $cred = New-Object System.Management.Automation.PSCredential('TAHANI445307276\Administrator', (ConvertTo-SecureString $pw -AsPlainText -Force))
     Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce' -Name pcstage3 -Value ('powershell -ExecutionPolicy Bypass -File C:\guest-pc1.ps1 -Stage 3')
     try {

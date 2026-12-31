@@ -20,6 +20,7 @@ if ($Stage -eq '1') {
         Set-DnsClientServerAddress -InterfaceIndex $nic.ifIndex -ServerAddresses 10.0.0.1 -ErrorAction SilentlyContinue
         Log 'static ip 10.0.0.1'
     } catch { Log ("ip: " + $_.Exception.Message) }
+    try { Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled False; Log 'firewall off' } catch { Log ("firewall: " + $_.Exception.Message) }
     try { Rename-Computer -NewName 'DC' -Force -ErrorAction Stop; Log 'renamed to DC' } catch { Log ("rename: " + $_.Exception.Message) }
     Install-WindowsFeature -Name AD-Domain-Services,DNS,GPMC,RSAT-ADDS,RSAT-DHCP,DHCP -IncludeManagementTools | Out-Null
     Log 'features installed'
@@ -36,6 +37,8 @@ if ($Stage -eq '1') {
 
 if ($Stage -eq '2') {
     Start-Sleep 60
+    try { Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled False; Log 'firewall off stage2' } catch {}
+    try { Set-Service DHCPServer -StartupType Automatic; Start-Service DHCPServer; Log 'dhcp service running' } catch { Log ("dhcp svc: " + $_.Exception.Message) }
     $dn = 'DC=Tahani445307276,DC=test'
     $dsrm = ConvertTo-SecureString $pw -AsPlainText -Force
     for ($i = 0; $i -lt 20; $i++) {
