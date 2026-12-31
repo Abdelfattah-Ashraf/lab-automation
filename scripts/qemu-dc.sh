@@ -58,7 +58,15 @@ qemu-system-x86_64 -accel tcg,thread=multi -m 4096 -smp 4 -cpu max \
 sleep 5
 PID=$(cat /tmp/qemu.pid)
 
-click() { echo "mouse_move $1 $2" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 0.3; echo "mouse_button 1" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 0.2; echo "mouse_button 0" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 0.4; }
+click() {
+  local X=$(( $1 * 32767 / 1024 )) Y=$(( $2 * 32767 / 768 ))
+  echo "input-send-event events=[{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":$X}},{\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":$Y}}]" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1
+  sleep 0.3
+  echo 'input-send-event events=[{"type":"btn","data":{"down":true,"button":"left"}}]' | socat - UNIX-CONNECT:$MON >/dev/null 2>&1
+  sleep 0.2
+  echo 'input-send-event events=[{"type":"btn","data":{"down":false,"button":"left"}}]' | socat - UNIX-CONNECT:$MON >/dev/null 2>&1
+  sleep 0.4
+}
 bright() { echo "screendump /tmp/shots/probe.ppm" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 2; convert /tmp/shots/probe.ppm -colorspace Gray -format "%[fx:mean]" info: 2>/dev/null; }
 # wait for Windows to show a bright page (OOBE) before typing anything
 for i in $(seq 1 40); do
