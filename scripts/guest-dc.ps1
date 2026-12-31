@@ -5,6 +5,7 @@ function Log($m) { Add-Content -Path 'C:\guest-dc.log' -Value ((Get-Date -Format
 Log "stage $Stage start"
 
 if ($Stage -eq '1') {
+    if (Test-Path 'C:\stage1.done') { Log 'stage1 already done, exiting'; return }
     # auto logon so the guest comes back after the promotion reboot
     $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
     Set-ItemProperty $k -Name AutoAdminLogon -Value '1'
@@ -46,6 +47,7 @@ if ($Stage -eq '1') {
         Install-ADDSForest -DomainName 'Tahani445307276.test' -DomainNetbiosName 'TAHANI445307276' -InstallDns -NoRebootOnCompletion -Force -SafeModeAdministratorPassword $dsrm | Out-Null
         Log 'forest install returned'
     } catch { Log ("forest: " + $_.Exception.Message) }
+    Set-Content -Path 'C:\stage1.done' -Value 'done'
     Start-Sleep 5
     Restart-Computer -Force
     return

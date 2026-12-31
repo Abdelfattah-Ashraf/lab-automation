@@ -40,6 +40,12 @@ for ($w = 0; $w -lt 150; $w++) {
     Start-Sleep 20
 }
 Start-Sleep 10
+Start-Process 'notepad.exe' 'C:\guest-dc.log' | Out-Null
+Start-Sleep 5
+Hold 45 'stage 1 log on screen'
+Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.SendKeys]::SendWait('%{F4}')
+Start-Sleep 3
 
 function Close-Popup([string]$title) {
     $w = Find-El $title 'Window'
@@ -143,5 +149,7 @@ Hold 45 'address leases'
 # 8. DNS console
 $p = Open-Win 'C:\Windows\System32\dnsmgmt.msc' 'DNS'
 Hold 35 'dns console'
-Set-Content -Path 'C:\showcase.done' -Value 'done'
 L 'showcase done'
+Start-Process 'notepad.exe' 'C:\showcase.log' | Out-Null
+Hold 90 'showcase log on screen'
+Set-Content -Path 'C:\showcase.done' -Value 'done'
