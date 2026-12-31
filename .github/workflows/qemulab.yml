@@ -1,0 +1,23 @@
+name: qemulab
+on:
+  workflow_dispatch:
+jobs:
+  qemulab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: DC and PC1 guests, domain, then console and in-guest capture
+        run: bash scripts/qemu-lab.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-console
+          path: /tmp/shots/*
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lab-guest
+          path: /tmp/guest/**
+          if-no-files-found: warn

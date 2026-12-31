@@ -88,7 +88,5 @@ if ($Stage -eq '2') {
     try { net user Administrator $pw | Out-Null; Log 'admin password set' } catch { Log 'admin pw failed' }
     Start-Process 'C:\Windows\System32\dsa.msc'
     Log 'stage 2 done'
-    Start-Sleep 5
-    Start-Process 'powershell' -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\guest-capture.ps1' -WindowStyle Minimized
-    Log 'capture started'
+    Log 'stage 2 complete'
 }
