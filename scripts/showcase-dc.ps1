@@ -31,16 +31,36 @@ function Open-Win([string]$exe, [string]$title, [int]$wait = 120) {
 }
 
 L 'showcase start'
-for ($w = 0; $w -lt 60; $w++) {
-    $ou = $null
-    try { $ou = Get-ADOrganizationalUnit -Identity 'OU=Tahani_445307276_OU,DC=Tahani445307276,DC=test' -ErrorAction Stop } catch {}
-    if ($ou) { L 'ou present'; break }
-    L 'waiting for ou'; Start-Sleep 20
+for ($w = 0; $w -lt 150; $w++) {
+    $ok = $false
+    try { Get-ADDomain -ErrorAction Stop | Out-Null; $ok = $true } catch {}
+    if ($ok) {
+        try { Get-ADOrganizationalUnit -Identity 'OU=Tahani_445307276_OU,DC=Tahani445307276,DC=test' -ErrorAction Stop | Out-Null; L 'domain and ou present'; break } catch { L 'domain up, ou pending' }
+    } else { L 'waiting for domain' }
+    Start-Sleep 20
+}
+Start-Sleep 10
+
+function Close-Popup([string]$title) {
+    $w = Find-El $title 'Window'
+    if (-not $w) { return }
+    $cb = Find-El "Don't show this message again" 'CheckBox'
+    if ($cb) { try { $cb.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Toggle(); L "toggled checkbox in $title" } catch { L "toggle failed in $title" } }
+    foreach ($n in @('Close','OK')) {
+        $b = Find-El $n 'Button'
+        if ($b) { try { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); L "clicked $n in $title"; return } catch {} }
+    }
 }
 
 # 1. Server Manager: installed roles
 Start-Process 'C:\Windows\System32\ServerManager.exe' | Out-Null
-Hold 75 'server manager dashboard'
+Start-Sleep 30
+Close-Popup 'Server Manager'
+Start-Sleep 5
+Close-Popup 'Active Directory Domain Services'
+Start-Sleep 5
+Close-Popup 'Server Manager'
+Hold 60 'server manager dashboard'
 
 # 2. ADUC: domain, OU, users
 $p = Open-Win 'C:\Windows\System32\dsa.msc' 'Active Directory Users and Computers'
@@ -123,4 +143,5 @@ Hold 45 'address leases'
 # 8. DNS console
 $p = Open-Win 'C:\Windows\System32\dnsmgmt.msc' 'DNS'
 Hold 35 'dns console'
+Set-Content -Path 'C:\showcase.done' -Value 'done'
 L 'showcase done'

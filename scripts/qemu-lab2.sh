@@ -45,7 +45,7 @@ unlock_loop() { # $1 prefix $2 count
   done
 }
 
-inject() { # $1 qcow2  $2 startup command  $3 unattend file
+inject() { # $1 qcow2  $2 startup command  $3 unattend file  $4 showcase script
   sudo modprobe nbd max_part=8
   sudo qemu-nbd -c /dev/nbd0 "$1"; sleep 4
   sudo partprobe /dev/nbd0 || true; sleep 2
@@ -62,6 +62,7 @@ inject() { # $1 qcow2  $2 startup command  $3 unattend file
   local SU="/mnt/w/ProgramData/Microsoft/Windows/Start Menu/Programs/Startup"
   sudo mkdir -p "$SU"
   printf '@echo off\r\nmove "%%~f0" "%%~f0.done"\r\n%s\r\n' "$2" | sudo tee "$SU/lab.bat" >/dev/null
+  printf '@echo off\r\nif exist C:\\showcase.done goto :eof\r\npowershell -ExecutionPolicy Bypass -File C:\\%s\r\n' "$4" | sudo tee "$SU/show.bat" >/dev/null
   sudo ls -l /mnt/w/*.ps1 /mnt/w/unattend.xml /mnt/w/Windows/Panther/unattend.xml "$SU"
   sudo umount /mnt/w || true
   sudo qemu-nbd -d /dev/nbd0
@@ -93,8 +94,8 @@ rm -f /tmp/win.vhd
 cp /tmp/base.qcow2 /tmp/dc.qcow2
 cp /tmp/base.qcow2 /tmp/pc1.qcow2
 rm -f /tmp/base.qcow2
-inject /tmp/dc.qcow2 'powershell -ExecutionPolicy Bypass -File C:\guest-dc.ps1 -Stage 1' unattend-dc.xml
-inject /tmp/pc1.qcow2 'powershell -ExecutionPolicy Bypass -File C:\guest-pc1.ps1 -Stage 1' unattend-pc1.xml
+inject /tmp/dc.qcow2 'powershell -ExecutionPolicy Bypass -File C:\guest-dc.ps1 -Stage 1' unattend-dc.xml showcase-dc.ps1
+inject /tmp/pc1.qcow2 'powershell -ExecutionPolicy Bypass -File C:\guest-pc1.ps1 -Stage 1' unattend-pc1.xml showcase-pc1.ps1
 
 # ---- DC ----
 qemu-system-x86_64 -accel tcg,thread=multi -m 4096 -smp 4 -cpu max \

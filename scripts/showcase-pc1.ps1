@@ -34,4 +34,5 @@ L 'norun check'
 Start-Process 'explorer.exe' '\\DC\Information_Systems_Department' | Out-Null
 Start-Sleep 40
 L 'share opened'
+Set-Content -Path 'C:\showcase.done' -Value 'done'
 L 'showcase done'
