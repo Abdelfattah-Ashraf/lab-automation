@@ -98,11 +98,15 @@ shot "pw_filled"
 key ret
 sleep 90
 shot "pw_done"
-for i in $(seq 1 10); do
-  shot "after_$i"
-  key ret
-  sleep 20
-done
+key ctrl-alt-delete
+sleep 10
+shot "unlock_1"
+type_str "$PW"
+sleep 2
+key ret
+sleep 40
+shot "desktop_1"
+for i in $(seq 1 6); do sleep 15; shot "after_$i"; done
 shot "desktop_check"
 key meta_l-r
 sleep 6
