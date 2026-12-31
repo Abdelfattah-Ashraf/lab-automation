@@ -6,6 +6,10 @@ Log "stage $Stage start"
 
 if ($Stage -eq '1') {
     if (Test-Path 'C:\stage1.done') { Log 'stage1 already done, exiting'; return }
+    New-Item -Path 'HKLM:\SOFTWARE\Microsoft\ServerManager' -Force | Out-Null
+    New-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\ServerManager' -Name 'DoNotPopWACConsoleAtSMLaunch' -Value 1 -PropertyType DWord -Force | Out-Null
+    New-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\ServerManager' -Name 'DoNotOpenServerManagerAtLogon' -Value 1 -PropertyType DWord -Force | Out-Null
+    Log 'server manager popups disabled'
     # auto logon so the guest comes back after the promotion reboot
     $k = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon'
     Set-ItemProperty $k -Name AutoAdminLogon -Value '1'
