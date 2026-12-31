@@ -21,6 +21,22 @@ if ($Stage -eq '1') {
         Log 'static ip 10.0.0.1'
     } catch { Log ("ip: " + $_.Exception.Message) }
     try { Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled False; Log 'firewall off' } catch { Log ("firewall: " + $_.Exception.Message) }
+    try {
+        powercfg -change -monitor-timeout-ac 0
+        powercfg -change -standby-timeout-ac 0
+        powercfg -change -hibernate-timeout-ac 0
+        powercfg -change -disk-timeout-ac 0
+        reg add 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' /v InactivityTimeoutSecs /t REG_DWORD /d 0 /f | Out-Null
+        reg add 'HKLM\SOFTWARE\Policies\Microsoft\Windows\Personalization' /v NoLockScreen /t REG_DWORD /d 1 /f | Out-Null
+        Log 'power and lock settings'
+    } catch { Log ("power: " + $_.Exception.Message) }
+    try {
+        $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-ExecutionPolicy Bypass -File C:\guest-dc.ps1 -Stage 2'
+        $trg = New-ScheduledTaskTrigger -AtStartup
+        $prn = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+        Register-ScheduledTask -TaskName 'labstage2' -Action $act -Trigger $trg -Principal $prn -Force | Out-Null
+        Log 'stage 2 startup task registered'
+    } catch { Log ("task: " + $_.Exception.Message) }
     try { Rename-Computer -NewName 'DC' -Force -ErrorAction Stop; Log 'renamed to DC' } catch { Log ("rename: " + $_.Exception.Message) }
     Install-WindowsFeature -Name AD-Domain-Services,DNS,GPMC,RSAT-ADDS,RSAT-DHCP,DHCP -IncludeManagementTools | Out-Null
     Log 'features installed'
@@ -91,5 +107,6 @@ if ($Stage -eq '2') {
     try { net user Administrator $pw | Out-Null; Log 'admin password set' } catch { Log 'admin pw failed' }
     Start-Process 'C:\Windows\System32\dsa.msc'
     Log 'stage 2 done'
+    try { Unregister-ScheduledTask -TaskName 'labstage2' -Confirm:$false -ErrorAction SilentlyContinue; Log 'stage 2 task removed' } catch {}
     Log 'stage 2 complete'
 }

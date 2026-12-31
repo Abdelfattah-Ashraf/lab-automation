@@ -6,7 +6,16 @@ sudo apt-get install -y -qq qemu-system-x86 qemu-utils socat imagemagick ntfs-3g
 mkdir -p /tmp/shots /tmp/guest
 PW='Passw0rd2026'
 MON=''
-shot() { echo "screendump /tmp/shots/$1.ppm" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 2; convert /tmp/shots/$1.ppm /tmp/shots/$1.png 2>/dev/null; rm -f /tmp/shots/$1.ppm; }
+shot() {
+  echo "screendump /tmp/shots/$1.ppm" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 2
+  convert /tmp/shots/$1.ppm /tmp/shots/$1.png 2>/dev/null; rm -f /tmp/shots/$1.ppm
+  local S=$(stat -c%s "/tmp/shots/$1.png" 2>/dev/null || echo 0)
+  if [ "$S" -lt 12000 ]; then
+    echo "sendkey spc" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 4
+    echo "screendump /tmp/shots/$1.ppm" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 2
+    convert /tmp/shots/$1.ppm /tmp/shots/$1.png 2>/dev/null; rm -f /tmp/shots/$1.ppm
+  fi
+}
 key() { echo "sendkey $1" | socat - UNIX-CONNECT:$MON >/dev/null 2>&1; sleep 0.08; }
 type_str() {
   local s="$1" c l
@@ -44,8 +53,13 @@ oobe_and_login() { # $1 prefix
 
 unlock_loop() { # $1 prefix $2 count $3 gap
   for i in $(seq 1 "$2"); do
-    key ctrl-alt-delete; sleep 6; shot "${1}_u${i}_del"
-    type_str "$PW"; sleep 2; key ret; sleep 20; shot "${1}_u${i}_after"
+    key spc; sleep 3
+    key ctrl-alt-delete; sleep 8; shot "${1}_u${i}_del"
+    type_str "$PW"; sleep 2; key ret; sleep 40; shot "${1}_u${i}_after"
+    local S=$(stat -c%s "/tmp/shots/${1}_u${i}_after.png" 2>/dev/null || echo 0)
+    local M=$(bright)
+    echo "$1 unlock $i size $S mean $M"
+    if [ -n "$M" ] && [ "$(echo "$M > 0.35" | bc -l)" = "1" ] && [ "$S" -gt 150000 ]; then echo "$1 logged in"; return; fi
     sleep "$3"
   done
 }
