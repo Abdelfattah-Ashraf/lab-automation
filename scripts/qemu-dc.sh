@@ -51,8 +51,12 @@ if [ -n "$WINPART" ]; then
 fi
 sudo qemu-nbd -d /dev/nbd0
 
+dd if=/dev/zero of=/tmp/ans.img bs=1M count=8 status=none
+mkfs.vfat /tmp/ans.img
+mcopy -i /tmp/ans.img "$GITHUB_WORKSPACE/scripts/autounattend-vhd.xml" ::/autounattend.xml
 qemu-system-x86_64 -accel tcg,thread=multi -m 4096 -smp 4 -cpu max \
   -drive file=/tmp/win.qcow2,format=qcow2,if=ide,cache=unsafe \
+  -drive file=/tmp/ans.img,format=raw,if=floppy \
   -boot order=c -display none -vnc :0 -nic user,model=e1000 -usb -device usb-tablet \
   -monitor unix:$MON,server,nowait -daemonize -pidfile /tmp/qemu.pid
 sleep 5
@@ -78,26 +82,27 @@ for i in $(seq 1 40); do
 done
 sleep 10
 shot "page_hi_there"
-click 900 669
-sleep 15
+key ret
+sleep 12
 shot "page_license"
-click 900 669
-sleep 15
+key ret
+sleep 12
 shot "page_after_license"
-# password page
-click 375 306
+# password page (cursor is already in the Password field)
 type_str "$PW"
 sleep 1
-click 375 355
+key tab
+key tab
 type_str "$PW"
 sleep 1
 shot "pw_filled"
-click 900 669
+key tab
+key ret
 sleep 60
 shot "pw_done"
-for i in $(seq 1 8); do
+for i in $(seq 1 10); do
   shot "after_$i"
-  click 900 669
+  key ret
   sleep 20
 done
 shot "desktop_check"
