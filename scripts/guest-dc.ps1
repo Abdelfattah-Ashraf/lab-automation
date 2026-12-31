@@ -12,6 +12,14 @@ if ($Stage -eq '1') {
     Set-ItemProperty $k -Name DefaultPassword -Value $pw
     Set-ItemProperty $k -Name DefaultDomainName -Value 'TAHANI445307276'
     Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce' -Name labstage2 -Value ('powershell -ExecutionPolicy Bypass -File C:\guest-dc.ps1 -Stage 2')
+    try {
+        $nic = Get-NetAdapter -Physical | Select-Object -First 1
+        Set-NetIPInterface -InterfaceIndex $nic.ifIndex -Dhcp Disabled -ErrorAction SilentlyContinue
+        Get-NetIPAddress -InterfaceIndex $nic.ifIndex -AddressFamily IPv4 -ErrorAction SilentlyContinue | Remove-NetIPAddress -Confirm:$false -ErrorAction SilentlyContinue
+        New-NetIPAddress -InterfaceIndex $nic.ifIndex -IPAddress 10.0.0.1 -PrefixLength 24 -ErrorAction SilentlyContinue | Out-Null
+        Set-DnsClientServerAddress -InterfaceIndex $nic.ifIndex -ServerAddresses 10.0.0.1 -ErrorAction SilentlyContinue
+        Log 'static ip 10.0.0.1'
+    } catch { Log ("ip: " + $_.Exception.Message) }
     try { Rename-Computer -NewName 'DC' -Force -ErrorAction Stop; Log 'renamed to DC' } catch { Log ("rename: " + $_.Exception.Message) }
     Install-WindowsFeature -Name AD-Domain-Services,DNS,GPMC,RSAT-ADDS,RSAT-DHCP,DHCP -IncludeManagementTools | Out-Null
     Log 'features installed'
@@ -43,13 +51,27 @@ if ($Stage -eq '2') {
         Log 'AD objects created'
     } catch { Log ("AD objects: " + $_.Exception.Message) }
     try {
+        New-ADUser -Name 'Tahani_445307276_User' -SamAccountName 'Tahani_445307276_User' -Path "OU=Tahani_445307276_OU,$dn" -AccountPassword $dsrm -Enabled $true
+        Log 'lab6 user created'
+    } catch { Log ("lab6 user: " + $_.Exception.Message) }
+    try {
+        Set-ADDefaultDomainPasswordPolicy -Identity 'Tahani445307276.test' -MinPasswordLength 8 -ComplexityEnabled $true
+        Log 'password policy set'
+    } catch { Log ("pw policy: " + $_.Exception.Message) }
+    try {
         New-GPO -Name 'Tahani445307276_GPO' -ErrorAction Stop | Out-Null
         New-GPLink -Name 'Tahani445307276_GPO' -Target "OU=Tahani_445307276_OU,$dn" | Out-Null
         Log 'GPO created and linked'
+        Set-GPRegistryValue -Name 'Tahani445307276_GPO' -Key 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer' -ValueName 'NoRun' -Type DWord -Value 1 | Out-Null
+        Set-GPRegistryValue -Name 'Tahani445307276_GPO' -Key 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer' -ValueName 'NoControlPanel' -Type DWord -Value 1 | Out-Null
+        Set-GPRegistryValue -Name 'Tahani445307276_GPO' -Key 'HKLM\Software\Policies\Microsoft\Windows\RemovableStorageDevices' -ValueName 'Deny_All' -Type DWord -Value 1 | Out-Null
+        Log 'GPO settings written'
     } catch { Log ("GPO: " + $_.Exception.Message) }
     try {
         Add-DhcpServerv4Scope -Name 'Tahani445307276_Scope' -StartRange 10.0.0.100 -EndRange 10.0.0.200 -SubnetMask 255.255.255.0 -State Active -ErrorAction Stop
         Add-DhcpServerInDC -DnsName 'DC.Tahani445307276.test' -IPAddress 10.0.0.1
+        Set-DhcpServerv4OptionValue -ScopeId 10.0.0.0 -Router 10.0.0.1 -DnsServer 10.0.0.1 -DnsDomain 'Tahani445307276.test'
+        Log 'dhcp options set'
         Set-Service DHCPServer -StartupType Automatic; Start-Service DHCPServer
         Log 'DHCP scope created'
     } catch { Log ("DHCP: " + $_.Exception.Message) }
