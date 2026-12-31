@@ -92,13 +92,11 @@ shot "page_after_license"
 type_str "$PW"
 sleep 1
 key tab
-key tab
 type_str "$PW"
 sleep 1
 shot "pw_filled"
-key tab
 key ret
-sleep 60
+sleep 90
 shot "pw_done"
 for i in $(seq 1 10); do
   shot "after_$i"
