@@ -43,8 +43,22 @@ if ($Stage -eq '1') {
         Log 'stage 2 startup task registered'
     } catch { Log ("task: " + $_.Exception.Message) }
     try { Rename-Computer -NewName 'DC' -Force -ErrorAction Stop; Log 'renamed to DC' } catch { Log ("rename: " + $_.Exception.Message) }
-    Install-WindowsFeature -Name AD-Domain-Services,DNS,GPMC,RSAT-ADDS,RSAT-DHCP,DHCP -IncludeManagementTools | Out-Null
-    Log 'features installed'
+    $feat = Install-WindowsFeature -Name AD-Domain-Services,DNS,GPMC,RSAT-ADDS,RSAT-DHCP,DHCP -IncludeManagementTools
+    Log ('features: success=' + $feat.Success + ' restart=' + $feat.RestartNeeded + ' exit=' + $feat.ExitCode)
+    $modDir = "$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"
+    $hasCmd = [bool](Get-Command Install-ADDSForest -ErrorAction SilentlyContinue)
+    Log ('addsdeployment module dir: ' + (Test-Path "$modDir\ADDSDeployment") + ' cmdlet: ' + $hasCmd)
+    if (-not $hasCmd) {
+        foreach ($d in (Get-ChildItem $modDir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'AD*' -or $_.Name -like 'ServerManager*' })) { Log ('module: ' + $d.Name) }
+        if (-not (Test-Path 'C:\stage1b.done')) {
+            Set-Content -Path 'C:\stage1b.done' -Value 'rebooted once to register the AD DS modules'
+            Log 'AD DS module missing, rebooting once to register it'
+            Start-Sleep 5
+            Restart-Computer -Force
+            return
+        }
+        Log 'AD DS module still missing after the reboot'
+    }
     $forest = @'
 Import-Module ADDSDeployment -ErrorAction Stop
 $dsrm = ConvertTo-SecureString 'Passw0rd2026' -AsPlainText -Force
