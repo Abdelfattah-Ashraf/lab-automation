@@ -31,6 +31,12 @@ function Open-Win([string]$exe, [string]$title, [int]$wait = 120) {
 }
 
 L 'showcase start'
+for ($w = 0; $w -lt 60; $w++) {
+    $ou = $null
+    try { $ou = Get-ADOrganizationalUnit -Identity 'OU=Tahani_445307276_OU,DC=Tahani445307276,DC=test' -ErrorAction Stop } catch {}
+    if ($ou) { L 'ou present'; break }
+    L 'waiting for ou'; Start-Sleep 20
+}
 
 # 1. Server Manager: installed roles
 Start-Process 'C:\Windows\System32\ServerManager.exe' | Out-Null

@@ -62,6 +62,7 @@ inject() { # $1 qcow2  $2 startup command  $3 unattend file
   local SU="/mnt/w/ProgramData/Microsoft/Windows/Start Menu/Programs/Startup"
   sudo mkdir -p "$SU"
   printf '@echo off\r\nmove "%%~f0" "%%~f0.done"\r\n%s\r\n' "$2" | sudo tee "$SU/lab.bat" >/dev/null
+  printf '@echo off\r\nmove "%%~f0" "%%~f0.done"\r\npowershell -ExecutionPolicy Bypass -File C:\\showcase-dc.ps1\r\n' | sudo tee "$SU/show.bat" >/dev/null
   sudo ls -l /mnt/w/*.ps1 /mnt/w/unattend.xml /mnt/w/Windows/Panther/unattend.xml "$SU"
   sudo umount /mnt/w || true
   sudo qemu-nbd -d /dev/nbd0
@@ -105,12 +106,7 @@ DCPID=$(cat /tmp/qemu-dc.pid)
 MON=/tmp/mon-dc
 wait_desktop dc 40
 for i in $(seq 1 26); do sleep 60; shot "dc_s1_$i"; done
-unlock_loop dc 6
-for i in $(seq 1 4); do sleep 60; shot "dc_wait_$i"; done
-key meta_l-r; sleep 6
-type_str 'powershell -ExecutionPolicy Bypass -File C:\showcase-dc.ps1'
-sleep 2; shot dc_show_cmd; key ret
-for i in $(seq 1 80); do sleep 15; shot "dc_show_$i"; done
+for i in $(seq 1 160); do sleep 15; shot "dc_show_$i"; done
 
 MON=/tmp/mon-dc
 key meta_l-r; sleep 6; type_str 'shutdown /s /t 0'; sleep 2; key ret
