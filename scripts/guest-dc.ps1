@@ -1,6 +1,6 @@
 param([string]$Stage = '1')
 $ErrorActionPreference = 'Continue'
-$pw = 'P@ssw0rd2026!'
+$pw = 'Passw0rd2026'
 function Log($m) { Add-Content -Path 'C:\guest-dc.log' -Value ((Get-Date -Format 'HH:mm:ss') + ' ' + $m) }
 Log "stage $Stage start"
 

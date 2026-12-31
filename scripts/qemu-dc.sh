@@ -116,7 +116,16 @@ shot "cmd_typed"
 key ret
 sleep 30
 shot "stage1_start"
-for i in $(seq 1 22); do sleep 60; shot "s1_$i"; if [ $((i % 5)) -eq 0 ]; then key spc; fi; done
+for i in $(seq 1 15); do sleep 60; shot "s1_$i"; if [ $((i % 5)) -eq 0 ]; then key spc; fi; done
+# the promotion reboots the guest: unlock again so the RunOnce stage 2 runs
+key ctrl-alt-delete
+sleep 8
+shot "unlock2"
+type_str "$PW"
+sleep 2
+key ret
+sleep 30
+shot "desktop2"
 for i in $(seq 1 25); do sleep 60; shot "s2_$i"; if [ $((i % 5)) -eq 0 ]; then key spc; fi; done
 kill $PID 2>/dev/null || true
 ls -l /tmp/shots | tail -5
