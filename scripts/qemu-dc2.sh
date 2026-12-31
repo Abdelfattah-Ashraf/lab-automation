@@ -113,4 +113,5 @@ for i in $(seq 1 30); do sleep 15; if ! kill -0 $DCPID 2>/dev/null; then echo "g
 kill $DCPID 2>/dev/null || true
 sleep 5
 extract /tmp/dc dc
+for f in /tmp/guest/dc/*.log; do echo "===== $f"; sudo cat "$f" 2>/dev/null || cat "$f"; done
 ls -l /tmp/shots | tail -5
