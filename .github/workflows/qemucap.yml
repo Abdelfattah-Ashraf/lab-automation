@@ -1,0 +1,23 @@
+name: qemucap
+on:
+  workflow_dispatch:
+jobs:
+  qemucap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: provision the DC and capture the console figures
+        run: bash scripts/qemu-capture.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qemucap-console
+          path: /tmp/shots/*
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qemucap-guest
+          path: /tmp/guest/**
+          if-no-files-found: warn

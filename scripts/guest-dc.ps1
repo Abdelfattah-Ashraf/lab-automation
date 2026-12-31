@@ -10,8 +10,8 @@ if ($Stage -eq '1') {
     Set-ItemProperty $k -Name AutoAdminLogon -Value '1'
     Set-ItemProperty $k -Name DefaultUserName -Value 'Administrator'
     Set-ItemProperty $k -Name DefaultPassword -Value $pw
-    Set-ItemProperty $k -Name DefaultDomainName -Value $env:COMPUTERNAME
-    Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce' -Name labstage2 -Value ('powershell -ExecutionPolicy Bypass -File D:\guest-dc.ps1 -Stage 2')
+    Set-ItemProperty $k -Name DefaultDomainName -Value 'TAHANI445307276'
+    Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\RunOnce' -Name labstage2 -Value ('powershell -ExecutionPolicy Bypass -File C:\guest-dc.ps1 -Stage 2')
     try { Rename-Computer -NewName 'DC' -Force -ErrorAction Stop; Log 'renamed to DC' } catch { Log ("rename: " + $_.Exception.Message) }
     Install-WindowsFeature -Name AD-Domain-Services,DNS,GPMC,RSAT-ADDS,RSAT-DHCP,DHCP -IncludeManagementTools | Out-Null
     Log 'features installed'
@@ -53,6 +53,10 @@ if ($Stage -eq '2') {
         Set-Service DHCPServer -StartupType Automatic; Start-Service DHCPServer
         Log 'DHCP scope created'
     } catch { Log ("DHCP: " + $_.Exception.Message) }
+    try { net user Administrator $pw | Out-Null; Log 'admin password set' } catch { Log 'admin pw failed' }
     Start-Process 'C:\Windows\System32\dsa.msc'
     Log 'stage 2 done'
+    Start-Sleep 5
+    Start-Process 'powershell' -ArgumentList '-ExecutionPolicy','Bypass','-File','C:\guest-capture.ps1' -WindowStyle Minimized
+    Log 'capture started'
 }

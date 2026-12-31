@@ -1,4 +1,4 @@
-param([string]$Out = 'E:\shots')
+param([string]$Out = 'C:\shots')
 $ErrorActionPreference = 'Continue'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
