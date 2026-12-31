@@ -45,12 +45,17 @@ if ($Stage -eq '1') {
     try { Rename-Computer -NewName 'DC' -Force -ErrorAction Stop; Log 'renamed to DC' } catch { Log ("rename: " + $_.Exception.Message) }
     Install-WindowsFeature -Name AD-Domain-Services,DNS,GPMC,RSAT-ADDS,RSAT-DHCP,DHCP -IncludeManagementTools | Out-Null
     Log 'features installed'
-    Import-Module ADDSDeployment
-    $dsrm = ConvertTo-SecureString $pw -AsPlainText -Force
-    try {
-        Install-ADDSForest -DomainName 'Tahani445307276.test' -DomainNetbiosName 'TAHANI445307276' -InstallDns -NoRebootOnCompletion -Force -SafeModeAdministratorPassword $dsrm | Out-Null
-        Log 'forest install returned'
-    } catch { Log ("forest: " + $_.Exception.Message) }
+    $forest = @'
+Import-Module ADDSDeployment -ErrorAction Stop
+$dsrm = ConvertTo-SecureString 'Passw0rd2026' -AsPlainText -Force
+Install-ADDSForest -DomainName 'Tahani445307276.test' -DomainNetbiosName 'TAHANI445307276' -InstallDns -NoRebootOnCompletion -Force -SafeModeAdministratorPassword $dsrm
+'@
+    Set-Content -Path 'C:\forest.ps1' -Value $forest -Encoding ASCII
+    $pw64 = 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe'
+    Log ('forest: launching ' + $pw64)
+    & $pw64 -NoProfile -ExecutionPolicy Bypass -File 'C:\forest.ps1' *>> 'C:\forest.log'
+    Log ('forest exit ' + $LASTEXITCODE)
+    foreach ($l in (Get-Content 'C:\forest.log' -ErrorAction SilentlyContinue | Select-Object -Last 6)) { Log ('forest log: ' + $l) }
     Set-Content -Path 'C:\stage1.done' -Value 'done'
     Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\lab.bat" -Force -ErrorAction SilentlyContinue
     Log 'removed the startup batch'

@@ -105,7 +105,7 @@ sleep 5
 DCPID=$(cat /tmp/qemu-dc.pid)
 MON=/tmp/mon-dc
 wait_desktop dc 40
-for i in $(seq 1 200); do sleep 15; shot "dc_show_$i"; done
+for i in $(seq 1 160); do sleep 15; shot "dc_show_$i"; done
 
 MON=/tmp/mon-dc
 key meta_l-r; sleep 6; type_str 'shutdown /s /t 0'; sleep 2; key ret
