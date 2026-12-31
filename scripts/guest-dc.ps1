@@ -48,7 +48,17 @@ if ($Stage -eq '2') {
         }
         New-ADGroup -Name 'Siham' -SamAccountName 'Siham' -GroupScope Global -GroupCategory Security -Path "OU=Tahani_445307276_OU,$dn"
         Add-ADGroupMember -Identity 'Siham' -Members 'Mustafa','Omar'
-        Log 'AD objects created'
+        $b = New-Object byte[] 21
+        for ($d = 0; $d -lt 7; $d++) { for ($h = 8; $h -lt 16; $h++) { $i = $d * 24 + $h; $b[[math]::Floor($i / 8)] = $b[[math]::Floor($i / 8)] -bor (1 -shl ($i % 8)) } }
+        Set-ADUser -Identity 'Arwa' -LogonHours $b -LogonWorkstations 'PC1'
+        Log 'logon hours and workstation set'
+        $ou = Get-ADOrganizationalUnit -Identity "OU=Tahani_445307276_OU,$dn"
+        $sid = (Get-ADUser 'Mustafa').SID
+        $acl = Get-Acl ("AD:\" + $ou.DistinguishedName)
+        $rule = New-Object System.DirectoryServices.ActiveDirectoryAccessRule($sid, 'ExtendedRight', 'Allow', [System.DirectoryServices.ActiveDirectoryRights]::ExtendedRight, [guid]'00299570-246d-11d0-a768-00aa006e0529')
+        $acl.AddAccessRule($rule)
+        Set-Acl -Path ("AD:\" + $ou.DistinguishedName) -AclObject $acl
+        Log 'delegation granted to Mustafa'
     } catch { Log ("AD objects: " + $_.Exception.Message) }
     try {
         New-ADUser -Name 'Tahani_445307276_User' -SamAccountName 'Tahani_445307276_User' -Path "OU=Tahani_445307276_OU,$dn" -AccountPassword $dsrm -Enabled $true
