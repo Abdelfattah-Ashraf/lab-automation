@@ -37,7 +37,7 @@ Hold 75 'diag on screen'
 Add-Type -AssemblyName System.Windows.Forms
 [System.Windows.Forms.SendKeys]::SendWait('%{F4}')
 Start-Sleep 3
-for ($w = 0; $w -lt 75; $w++) {
+for ($w = 0; $w -lt 30; $w++) {
     $ok = $false
     try { Get-ADDomain -ErrorAction Stop | Out-Null; $ok = $true } catch {}
     if ($ok) {

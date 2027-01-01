@@ -82,6 +82,10 @@ extract() { # $1 tag
   sudo cp -v /mnt/r/guest-pc1.log /tmp/guest/$2/ 2>/dev/null || true
   sudo cp -v /mnt/r/showcase.log /tmp/guest/$2/ 2>/dev/null || true
   sudo cp -v /mnt/r/showcase-pc1.log /tmp/guest/$2/ 2>/dev/null || true
+  echo "===== guest-dc.log"
+  sudo cat /mnt/r/guest-dc.log 2>&1 | head -80 || true
+  echo "===== showcase.log"
+  sudo cat /mnt/r/showcase.log 2>&1 | tail -60 || true
   sudo umount /mnt/r || true
   sudo qemu-nbd -d /dev/nbd0
   echo "--- extracted ---"; ls -l /tmp/guest/$2
@@ -105,7 +109,7 @@ sleep 5
 DCPID=$(cat /tmp/qemu-dc.pid)
 MON=/tmp/mon-dc
 wait_desktop dc 40
-for i in $(seq 1 160); do sleep 15; shot "dc_show_$i"; done
+for i in $(seq 1 220); do sleep 15; shot "dc_show_$i"; done
 
 MON=/tmp/mon-dc
 key meta_l-r; sleep 6; type_str 'shutdown /s /t 0'; sleep 2; key ret
