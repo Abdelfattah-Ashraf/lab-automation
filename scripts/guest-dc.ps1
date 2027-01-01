@@ -108,7 +108,7 @@ if ($Stage -eq '2') {
     try { Set-Service DHCPServer -StartupType Automatic; Start-Service DHCPServer; Log 'dhcp service running' } catch { Log ("dhcp svc: " + $_.Exception.Message) }
     $dn = 'DC=Tahani445307276,DC=test'
     $dsrm = ConvertTo-SecureString $pw -AsPlainText -Force
-    for ($i = 0; $i -lt 20; $i++) {
+    for ($i = 0; $i -lt 12; $i++) {
         try { Get-ADDomain -ErrorAction Stop | Out-Null; Log 'AD reachable'; break } catch { Log 'waiting for AD'; Start-Sleep 30 }
     }
     try {

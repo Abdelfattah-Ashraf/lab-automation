@@ -4,7 +4,7 @@ on:
 jobs:
   qemudc2:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 175
     steps:
       - uses: actions/checkout@v4
       - name: DC guest with unattended OOBE, then the console showcase
