@@ -6,6 +6,8 @@ Log "stage $Stage start"
 
 if ($Stage -eq '1') {
     if (Test-Path 'C:\stage1.done') { Log 'stage1 already done, exiting'; return }
+    if (Test-Path 'C:\stage1.running') { Log 'stage1 already running, exiting'; return }
+    Set-Content -Path 'C:\stage1.running' -Value 'x'
     New-Item -Path 'HKLM:\SOFTWARE\Microsoft\ServerManager' -Force | Out-Null
     New-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\ServerManager' -Name 'DoNotPopWACConsoleAtSMLaunch' -Value 1 -PropertyType DWord -Force | Out-Null
     New-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\ServerManager' -Name 'DoNotOpenServerManagerAtLogon' -Value 1 -PropertyType DWord -Force | Out-Null
@@ -43,8 +45,12 @@ if ($Stage -eq '1') {
         Log 'stage 2 startup task registered'
     } catch { Log ("task: " + $_.Exception.Message) }
     try { Rename-Computer -NewName 'DC' -Force -ErrorAction Stop; Log 'renamed to DC' } catch { Log ("rename: " + $_.Exception.Message) }
-    $feat = Install-WindowsFeature -Name AD-Domain-Services,DNS,GPMC,RSAT-ADDS,RSAT-DHCP,DHCP -IncludeManagementTools
-    Log ('features: success=' + $feat.Success + ' restart=' + $feat.RestartNeeded + ' exit=' + $feat.ExitCode)
+    $dism = "$env:SystemRoot\System32\dism.exe"
+    foreach ($f in @('AD-Domain-Services','DNS','GPMC','RSAT-ADDS','RSAT-DHCP','RSAT-DNS-Server','DHCP')) {
+        $out = & $dism /online /enable-feature /featurename:$f /All /NoRestart 2>&1 | Out-String
+        Log ('dism ' + $f + ' exit=' + $LASTEXITCODE)
+        foreach ($l in (($out -split "`r?`n") | Where-Object { $_ -match '\S' } | Select-Object -Last 3)) { Log ('   ' + $l.Trim()) }
+    }
     $modDir = "$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"
     $hasCmd = [bool](Get-Command Install-ADDSForest -ErrorAction SilentlyContinue)
     Log ('addsdeployment module dir: ' + (Test-Path "$modDir\ADDSDeployment") + ' cmdlet: ' + $hasCmd)
@@ -53,7 +59,9 @@ if ($Stage -eq '1') {
         if (-not (Test-Path 'C:\stage1b.done')) {
             Set-Content -Path 'C:\stage1b.done' -Value 'rebooted once to register the AD DS modules'
             Log 'AD DS module missing, rebooting once to register it'
-            Start-Sleep 5
+            Remove-Item 'C:\stage1.running' -Force -ErrorAction SilentlyContinue
+            Start-Process notepad.exe 'C:\guest-dc.log' | Out-Null
+            Start-Sleep 45
             Restart-Computer -Force
             return
         }
@@ -71,6 +79,7 @@ Install-ADDSForest -DomainName 'Tahani445307276.test' -DomainNetbiosName 'TAHANI
     Log ('forest exit ' + $LASTEXITCODE)
     foreach ($l in (Get-Content 'C:\forest.log' -ErrorAction SilentlyContinue | Select-Object -Last 6)) { Log ('forest log: ' + $l) }
     Set-Content -Path 'C:\stage1.done' -Value 'done'
+    Remove-Item 'C:\stage1.running' -Force -ErrorAction SilentlyContinue
     Remove-Item "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\lab.bat" -Force -ErrorAction SilentlyContinue
     Log 'removed the startup batch'
     Start-Sleep 5
