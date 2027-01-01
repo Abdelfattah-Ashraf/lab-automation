@@ -44,7 +44,14 @@ if ($Stage -eq '1') {
         Register-ScheduledTask -TaskName 'labstage2' -Action $act -Trigger $trg -Principal $prn -Force | Out-Null
         Log 'stage 2 startup task registered'
     } catch { Log ("task: " + $_.Exception.Message) }
-    try { Rename-Computer -NewName 'DC' -Force -ErrorAction Stop; Log 'renamed to DC' } catch { Log ("rename: " + $_.Exception.Message) }
+    if ($env:COMPUTERNAME -ne 'DC') {
+        try { Rename-Computer -NewName 'DC' -Force -ErrorAction Stop; Log 'renamed to DC, rebooting so the new name takes effect' } catch { Log ("rename: " + $_.Exception.Message) }
+        Remove-Item 'C:\stage1.running' -Force -ErrorAction SilentlyContinue
+        Start-Sleep 5
+        Restart-Computer -Force
+        return
+    }
+    Log 'computer name is already DC'
     $feat = Install-WindowsFeature -Name AD-Domain-Services,DNS,GPMC,RSAT-ADDS,RSAT-DHCP,DHCP -IncludeManagementTools
     Log ('features: success=' + $feat.Success + ' restart=' + $feat.RestartNeeded + ' exit=' + $feat.ExitCode)
     $modDir = "$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"
