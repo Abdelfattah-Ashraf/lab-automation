@@ -31,9 +31,9 @@ function Open-Win([string]$exe, [string]$title, [int]$wait = 120) {
 }
 
 L 'showcase start'
-Start-Process 'notepad.exe' 'C:\guest-dc.log' | Out-Null
+Start-Process 'notepad.exe' 'C:\diag.txt' | Out-Null
 Start-Sleep 5
-Hold 60 'stage 1 log on screen'
+Hold 75 'diag on screen'
 Add-Type -AssemblyName System.Windows.Forms
 [System.Windows.Forms.SendKeys]::SendWait('%{F4}')
 Start-Sleep 3

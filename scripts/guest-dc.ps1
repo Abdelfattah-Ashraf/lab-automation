@@ -45,22 +45,30 @@ if ($Stage -eq '1') {
         Log 'stage 2 startup task registered'
     } catch { Log ("task: " + $_.Exception.Message) }
     try { Rename-Computer -NewName 'DC' -Force -ErrorAction Stop; Log 'renamed to DC' } catch { Log ("rename: " + $_.Exception.Message) }
-    $dism = "$env:SystemRoot\System32\dism.exe"
-    foreach ($f in @('AD-Domain-Services','DNS','GPMC','RSAT-ADDS','RSAT-DHCP','RSAT-DNS-Server','DHCP')) {
-        $out = & $dism /online /enable-feature /featurename:$f /All /NoRestart 2>&1 | Out-String
-        Log ('dism ' + $f + ' exit=' + $LASTEXITCODE)
-        foreach ($l in (($out -split "`r?`n") | Where-Object { $_ -match '\S' } | Select-Object -Last 3)) { Log ('   ' + $l.Trim()) }
-    }
+    $feat = Install-WindowsFeature -Name AD-Domain-Services,DNS,GPMC,RSAT-ADDS,RSAT-DHCP,DHCP -IncludeManagementTools
+    Log ('features: success=' + $feat.Success + ' restart=' + $feat.RestartNeeded + ' exit=' + $feat.ExitCode)
     $modDir = "$env:SystemRoot\system32\WindowsPowerShell\v1.0\Modules"
+    $psd1 = Get-ChildItem "$env:SystemRoot" -Filter 'ADDSDeployment.psd1' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
     $hasCmd = [bool](Get-Command Install-ADDSForest -ErrorAction SilentlyContinue)
-    Log ('addsdeployment module dir: ' + (Test-Path "$modDir\ADDSDeployment") + ' cmdlet: ' + $hasCmd)
+    $adMods = (Get-ChildItem $modDir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'AD*' } | ForEach-Object { $_.Name }) -join ','
+    $diag = @(
+        'feature success=' + $feat.Success + ' restart=' + $feat.RestartNeeded + ' exit=' + $feat.ExitCode,
+        'module dir exists=' + (Test-Path "$modDir\ADDSDeployment"),
+        'AD modules: ' + $adMods,
+        'ADDSDeployment.psd1: ' + $(if ($psd1) { $psd1.FullName } else { 'NOT FOUND' }),
+        'Install-ADDSForest cmdlet: ' + $hasCmd
+    )
+    $diag | Set-Content -Path 'C:\diag.txt'
+    foreach ($l in $diag) { Log ('diag: ' + $l) }
+    if (-not $hasCmd -and $psd1) {
+        try { Import-Module $psd1.FullName -Force -ErrorAction Stop; Log 'imported the module by path'; $hasCmd = [bool](Get-Command Install-ADDSForest -ErrorAction SilentlyContinue) } catch { Log ('import by path: ' + $_.Exception.Message) }
+    }
     if (-not $hasCmd) {
-        foreach ($d in (Get-ChildItem $modDir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'AD*' -or $_.Name -like 'ServerManager*' })) { Log ('module: ' + $d.Name) }
         if (-not (Test-Path 'C:\stage1b.done')) {
             Set-Content -Path 'C:\stage1b.done' -Value 'rebooted once to register the AD DS modules'
             Log 'AD DS module missing, rebooting once to register it'
             Remove-Item 'C:\stage1.running' -Force -ErrorAction SilentlyContinue
-            Start-Process notepad.exe 'C:\guest-dc.log' | Out-Null
+            Start-Process notepad.exe 'C:\diag.txt' | Out-Null
             Start-Sleep 45
             Restart-Computer -Force
             return
