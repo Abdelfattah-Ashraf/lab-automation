@@ -1,0 +1,11 @@
+name: check-vhd2
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look for the AD DS payload in WinSxS
+        run: bash scripts/check-vhd2.sh
