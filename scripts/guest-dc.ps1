@@ -107,57 +107,69 @@ if ($Stage -eq '2') {
     try { Set-NetFirewallProfile -Profile Domain,Private,Public -Enabled False; Log 'firewall off stage2' } catch {}
     try { Set-Service DHCPServer -StartupType Automatic; Start-Service DHCPServer; Log 'dhcp service running' } catch { Log ("dhcp svc: " + $_.Exception.Message) }
     $dn = 'DC=Tahani445307276,DC=test'
+    $ou = "OU=Tahani_445307276_OU,$dn"
     $dsrm = ConvertTo-SecureString $pw -AsPlainText -Force
-    for ($i = 0; $i -lt 12; $i++) {
-        try { Get-ADDomain -ErrorAction Stop | Out-Null; Log 'AD reachable'; break } catch { Log 'waiting for AD'; Start-Sleep 30 }
+    $ad = $false
+    for ($k = 0; $k -lt 12; $k++) {
+        try { Get-ADDomain -ErrorAction Stop | Out-Null; $ad = $true; Log 'AD reachable'; break } catch { Log 'waiting for AD'; Start-Sleep 30 }
+    }
+    if (-not $ad) { Log 'AD never came up, stopping stage 2'; return }
+    try {
+        if (-not (Get-ADOrganizationalUnit -Identity $ou -ErrorAction SilentlyContinue)) { New-ADOrganizationalUnit -Name 'Tahani_445307276_OU' -Path $dn -ProtectedFromAccidentalDeletion $false }
+        Log 'ou ready'
+    } catch { Log ('ou: ' + $_.Exception.Message) }
+    foreach ($u in @('Arwa','Mustafa','Omar','Sara_445307276','Reem_445307276','Huda_445307276','Tahani_445307276_User')) {
+        try {
+            if (-not (Get-ADUser -Identity $u -ErrorAction SilentlyContinue)) {
+                New-ADUser -Name $u -SamAccountName $u -Path $ou -AccountPassword $dsrm -Enabled $true
+                Log ('user created ' + $u)
+            }
+        } catch { Log ('user ' + $u + ': ' + $_.Exception.Message) }
     }
     try {
-        New-ADOrganizationalUnit -Name 'Tahani_445307276_OU' -Path $dn -ProtectedFromAccidentalDeletion $false -ErrorAction Stop
-        foreach ($u in @('Arwa','Mustafa','Omar','Sara_445307276','Reem_445307276','Huda_445307276')) {
-            New-ADUser -Name $u -SamAccountName $u -Path "OU=Tahani_445307276_OU,$dn" -AccountPassword $dsrm -Enabled $true
-        }
-        New-ADGroup -Name 'Siham' -SamAccountName 'Siham' -GroupScope Global -GroupCategory Security -Path "OU=Tahani_445307276_OU,$dn"
-        Add-ADGroupMember -Identity 'Siham' -Members 'Mustafa','Omar'
+        if (-not (Get-ADGroup -Identity 'Siham' -ErrorAction SilentlyContinue)) { New-ADGroup -Name 'Siham' -SamAccountName 'Siham' -GroupScope Global -GroupCategory Security -Path $ou }
+        Add-ADGroupMember -Identity 'Siham' -Members 'Mustafa','Omar' -ErrorAction SilentlyContinue
+        Log 'group ready'
+    } catch { Log ('group: ' + $_.Exception.Message) }
+    try {
         $b = New-Object byte[] 21
-        for ($d = 0; $d -lt 7; $d++) { for ($h = 8; $h -lt 16; $h++) { $i = $d * 24 + $h; $b[[math]::Floor($i / 8)] = $b[[math]::Floor($i / 8)] -bor (1 -shl ($i % 8)) } }
-        Set-ADUser -Identity 'Arwa' -LogonHours $b -LogonWorkstations 'PC1'
+        for ($d = 0; $d -lt 7; $d++) { for ($h = 8; $h -lt 16; $h++) { $ix = $d * 24 + $h; $b[[math]::Floor($ix / 8)] = $b[[math]::Floor($ix / 8)] -bor (1 -shl ($ix % 8)) } }
+        Set-ADUser -Identity 'Arwa' -Replace @{ logonHours = $b; logonWorkstations = 'PC1' }
         Log 'logon hours and workstation set'
-        $ou = Get-ADOrganizationalUnit -Identity "OU=Tahani_445307276_OU,$dn"
+    } catch { Log ('logon hours: ' + $_.Exception.Message) }
+    try {
+        $o = Get-ADOrganizationalUnit -Identity $ou
         $sid = (Get-ADUser 'Mustafa').SID
-        $acl = Get-Acl ("AD:\" + $ou.DistinguishedName)
+        $acl = Get-Acl ("AD:\" + $o.DistinguishedName)
         $rule = New-Object System.DirectoryServices.ActiveDirectoryAccessRule($sid, 'ExtendedRight', 'Allow', [System.DirectoryServices.ActiveDirectoryRights]::ExtendedRight, [guid]'00299570-246d-11d0-a768-00aa006e0529')
         $acl.AddAccessRule($rule)
-        Set-Acl -Path ("AD:\" + $ou.DistinguishedName) -AclObject $acl
+        Set-Acl -Path ("AD:\" + $o.DistinguishedName) -AclObject $acl
         Log 'delegation granted to Mustafa'
-    } catch { Log ("AD objects: " + $_.Exception.Message) }
-    try {
-        New-ADUser -Name 'Tahani_445307276_User' -SamAccountName 'Tahani_445307276_User' -Path "OU=Tahani_445307276_OU,$dn" -AccountPassword $dsrm -Enabled $true
-        Log 'lab6 user created'
-    } catch { Log ("lab6 user: " + $_.Exception.Message) }
+    } catch { Log ('delegation: ' + $_.Exception.Message) }
     try {
         Set-ADDefaultDomainPasswordPolicy -Identity 'Tahani445307276.test' -MinPasswordLength 8 -ComplexityEnabled $true
         Log 'password policy set'
     } catch { Log ("pw policy: " + $_.Exception.Message) }
     try {
-        New-GPO -Name 'Tahani445307276_GPO' -ErrorAction Stop | Out-Null
-        New-GPLink -Name 'Tahani445307276_GPO' -Target "OU=Tahani_445307276_OU,$dn" | Out-Null
-        Log 'GPO created and linked'
+        if (-not (Get-GPO -Name 'Tahani445307276_GPO' -ErrorAction SilentlyContinue)) {
+            New-GPO -Name 'Tahani445307276_GPO' -ErrorAction Stop | Out-Null
+            New-GPLink -Name 'Tahani445307276_GPO' -Target $ou | Out-Null
+        }
         Set-GPRegistryValue -Name 'Tahani445307276_GPO' -Key 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer' -ValueName 'NoRun' -Type DWord -Value 1 | Out-Null
         Set-GPRegistryValue -Name 'Tahani445307276_GPO' -Key 'HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer' -ValueName 'NoControlPanel' -Type DWord -Value 1 | Out-Null
         Set-GPRegistryValue -Name 'Tahani445307276_GPO' -Key 'HKLM\Software\Policies\Microsoft\Windows\RemovableStorageDevices' -ValueName 'Deny_All' -Type DWord -Value 1 | Out-Null
-        Log 'GPO settings written'
+        Log 'GPO created and settings written'
     } catch { Log ("GPO: " + $_.Exception.Message) }
     try {
-        Add-DhcpServerv4Scope -Name 'Tahani445307276_Scope' -StartRange 10.0.0.100 -EndRange 10.0.0.200 -SubnetMask 255.255.255.0 -State Active -ErrorAction Stop
-        Add-DhcpServerInDC -DnsName 'DC.Tahani445307276.test' -IPAddress 10.0.0.1
+        if (-not (Get-DhcpServerv4Scope -ScopeId 10.0.0.0 -ErrorAction SilentlyContinue)) {
+            Add-DhcpServerv4Scope -Name 'Tahani445307276_Scope' -StartRange 10.0.0.100 -EndRange 10.0.0.200 -SubnetMask 255.255.255.0 -State Active -ErrorAction Stop
+            Log 'dhcp scope created'
+        }
+        Add-DhcpServerInDC -DnsName 'DC.Tahani445307276.test' -IPAddress 10.0.0.1 -ErrorAction SilentlyContinue
         Set-DhcpServerv4OptionValue -ScopeId 10.0.0.0 -Router 10.0.0.1 -DnsServer 10.0.0.1 -DnsDomain 'Tahani445307276.test'
         Log 'dhcp options set'
-        Set-Service DHCPServer -StartupType Automatic; Start-Service DHCPServer
-        Log 'DHCP scope created'
     } catch { Log ("DHCP: " + $_.Exception.Message) }
     try { net user Administrator $pw | Out-Null; Log 'admin password set' } catch { Log 'admin pw failed' }
-    Start-Process 'C:\Windows\System32\dsa.msc'
     Log 'stage 2 done'
-    try { Unregister-ScheduledTask -TaskName 'labstage2' -Confirm:$false -ErrorAction SilentlyContinue; Log 'stage 2 task removed' } catch {}
-    Log 'stage 2 complete'
+    return
 }
